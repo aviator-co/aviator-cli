@@ -36,6 +36,7 @@ cmd/aviator/        # CLI entry point + commands (one file per command)
   decisions_format.go  # text rendering for the decisions commands
   artifacts.go      # `aviator artifacts <list|show|submit>`
   artifacts_format.go  # text rendering + `--json` structs for the artifacts commands
+  attention.go      # `aviator attention` -> GET/POST /api/v1/inbox/attention
   version.go        # `aviator version`
   helpers.go        # parseRepo(s), parseID, readSpecFile, readPayloadFile, collectCriteria, collectBody
 internal/
@@ -234,6 +235,23 @@ The CLI targets endpoints in the `mergeit` backend:
   submit` sends its file as the body unchanged and the server's strict
   models validate it, so an `id` in it is rejected. A backend without the
   route answers a bare 404/405, reported as unsupported.
+
+- `/api/v1/inbox/attention` — for `aviator attention`. Both methods name the
+  pull request by `repository` + `pull_number` or by `session` (the runbook
+  number); a session needs exactly one linked PR (400 `no-pull-request` or
+  `several-pull-requests`). `GET` takes them as `?org=&repo=&pull_number=` or
+  `?session=`, with any token. `POST` takes `{..., give?, give_roles?,
+  remove?, done?}` and needs a user credential. `give` and `remove` are GitHub
+  logins of the PR's author or reviewers (400 `not-a-participant` otherwise).
+  `give_roles` holds `author` (`--author`) and/or `reviewers` (`--reviewers`,
+  those who haven't approved; 400 `no-reviewers` when there are none). `done`
+  (`--remove me`) drops the caller's own attention and needs the caller's
+  Aviator user to have a linked GitHub account (400 `no-github-user`).
+  Removals apply after gives. There's no actor, as with the GraphQL mutation,
+  so when no reviewer is left with attention it goes to the author whoever
+  the caller is. Both answer `{pull_request: {repository,
+  number}, attention: [{github_login, role, has_attention, reason}]}`, author
+  first.
 
 `POST` and `PATCH /api/v1/verify`, dismissals, and the listing are gated on
 `role="user"`: an account-scoped API token resolves to no role and gets a 403,
