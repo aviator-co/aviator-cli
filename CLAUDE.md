@@ -64,7 +64,7 @@ A `justfile` wraps the common Go commands:
 ```bash
 just build         # go build -o aviator ./cmd/aviator
 just test          # go test --vet=all ./...
-just lint          # format check + golangci-lint run (must be installed)
+just lint          # format check + golangci-lint run
 just fmt           # gofumpt + goimports, rewriting in place
 just run -- ...     # go run ./cmd/aviator ...
 just tidy          # go mod tidy
@@ -101,11 +101,11 @@ Equivalent raw commands: `go build ./...`, `go test --vet=all ./...`,
 - Code must be `gofumpt`-clean and pass `golangci-lint` (config in
   `.golangci.yaml`). CI (`.github/workflows/go.yml`) runs build, test, smoke
   test, and lint on every PR.
-- gofumpt and goimports are `tool` dependencies in `go.mod`, so `just fmt`, the
-  pre-commit hooks, and CI all run the same pinned binaries via `go tool`, and
-  dependabot's gomod group keeps them current. `.golangci.yaml` intentionally has
-  no `formatters` block: golangci-lint bundles its own older copies of both, and
-  two copies grading the same files is how CI deadlocks.
+- gofumpt, goimports and golangci-lint are `tool` dependencies in `go.mod`, so
+  `just fmt`, `just lint`, the pre-commit hooks, and CI all run the same pinned
+  binaries via `go tool`, and Renovate keeps them current. `.golangci.yaml`
+  intentionally has no `formatters` block: golangci-lint bundles its own older
+  copies of both, and two copies grading the same files is how CI deadlocks.
 
 ## CI and releases
 
