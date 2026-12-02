@@ -9,7 +9,7 @@ build:
 test:
     go test --vet=all ./...
 
-# Check formatting and run golangci-lint (golangci-lint must be installed)
+# Check formatting and run golangci-lint
 lint:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -19,7 +19,7 @@ lint:
         echo "$unformatted"
         exit 1
     fi
-    golangci-lint run
+    go tool golangci-lint run
 
 # Format Go code with gofumpt and goimports
 fmt:

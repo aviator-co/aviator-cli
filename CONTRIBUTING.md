@@ -14,9 +14,9 @@ Formatting and workflow linting run through
 [pre-commit](https://pre-commit.com/). Install the hooks once with
 `pre-commit install`; CI runs the same checks on every pull request.
 
-gofumpt and goimports are `tool` dependencies in `go.mod`, so `just fmt`, the
-pre-commit hooks and CI all run the same versions. `just lint` checks formatting
-before handing off to golangci-lint.
+gofumpt, goimports and golangci-lint are `tool` dependencies in `go.mod`, so
+`just fmt`, `just lint`, the pre-commit hooks and CI all run the same versions.
+`just lint` checks formatting before handing off to golangci-lint.
 
 # Release
 

@@ -6,14 +6,14 @@ repos:
       # no formatters block; a second copy there would drift from these.
       - id: goimports
         name: goimports
-        files: ".+.go$"
+        files: \.go$
         language: system
-        entry: sh -c 'go tool goimports -w .'
+        entry: go tool goimports -w
       - id: gofumpt
         name: gofumpt
-        files: ".+.go$"
+        files: \.go$
         language: system
-        entry: sh -c 'go tool gofumpt -l -w .'
+        entry: go tool gofumpt -l -w
 
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
