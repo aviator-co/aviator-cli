@@ -20,6 +20,7 @@ cmd/aviator/        # CLI entry point + commands (one file per command)
   logout.go         # `aviator logout`  -> drop the stored session
   verify.go         # `aviator verify`  -> POST /api/v1/verify
   verify_stack.go   # `aviator verify <add|ready|remove>` (hidden, stacked Verify)
+  verify_warm_preview.go  # `aviator verify r/N --warm-preview` -> start/poll the session's preview
   runbook.go        # `aviator runbook` -> POST /api/v1/runbook
   show.go           # `aviator show`    -> runbook detail + its verification runs
   sessions.go       # `aviator sessions`-> list/lookup sessions by branch or PR
@@ -189,6 +190,19 @@ The CLI targets endpoints in the `mergeit` backend:
   (503 `stack-check-unavailable` when GitHub can't say). The detail endpoint
   carries `state`, `members`, `stack_problem`, `split_from` and `split_into`
   for stacked sessions only.
+- `POST /api/v1/verify/<n>/preview` — `{preview_config_name?}`, for
+  `--warm-preview`. Starts the session's sandbox preview (202) or returns the
+  one already running, pushing out its idle timeout, or booting (200). Starts
+  no run. The config picks what to boot and is ignored while a preview is up
+  or booting; a session with no config of its own keeps the booted one, as
+  with the dashboard's Launch Preview. An endpoint config or none is 409
+  `preview-not-launchable`, a backend that can't host previews 409
+  `preview-not-supported`, and the run-limit gate (on launching and extending
+  alike) refuses as on `/runs`. `GET` reads the same shape, which the CLI polls,
+  retrying 5xx and transport failures: `{runbook_number, url, status:
+  inactive|starting|running|failed, preview_url, expires_in_seconds,
+  preview_config_name, error, message}`, `preview_config_name` being the config
+  of the preview booting or up and `error` the latest launch's failure.
 - `POST /api/v1/verify/<n>/dismissals` — `{criteria: [{stable_key} |
   {stable_key, action: "waive", justification} |
   {baseline_invariant_id, category, justification}]}`. Deletes or waives task
