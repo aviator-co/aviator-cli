@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -170,6 +171,19 @@ func warnPreviewNotApplied(sent string, got *string) {
 	if msg := previewNotAppliedWarning(sent, got); msg != "" {
 		fmt.Fprintf(os.Stderr, "%s %s\n", colors.Warning("warning:"), msg)
 	}
+}
+
+// unsupportedRouteError rewrites the bare 404 or 405 a backend without a
+// route answers into one message saying it doesn't support feature yet. A
+// JSON error, such as a real not-found, passes through unchanged.
+func unsupportedRouteError(err error, feature string) error {
+	var ae *api.Error
+	if errors.As(err, &ae) && ae.Code == "" &&
+		(ae.Status == http.StatusNotFound || ae.Status == http.StatusMethodNotAllowed) {
+		return errors.Errorf("this Aviator backend doesn't support %s yet; %s %s returned %d",
+			feature, ae.Method, ae.Path, ae.Status)
+	}
+	return err
 }
 
 const scenarioSourceExternal = "external"

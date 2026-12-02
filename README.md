@@ -114,6 +114,16 @@ runs instead of the repo default. It works on `aviator verify r/123` and
 `aviator edit r/123` too, and sticks: later runs on the session, automatic ones
 included, keep using it until it's changed again.
 
+`aviator verify r/123 --warm-preview` starts the session's sandbox preview
+without starting a run, waits for it to come up, and prints its URL, so you can
+open the change and see how it feels. A running preview is reused, and running
+the command again pushes out its idle timeout. With `--preview <name>` it boots
+that config when no preview is up. As with the dashboard's Launch Preview, a
+session with no preview config of its own keeps the booted one for its runs,
+which can then reuse the warm preview; a session that has one keeps it.
+`--json` prints
+`id`, `url`, `preview_url`, `expires_in_seconds`, and `preview_config_name`.
+
 `--scenario-guidance "<note>"` tells Verify how to check the change (say, which
 seeded user to log in as). It's read when the session's first scenarios are
 written, normally on its first run, and can't be changed or read back after.

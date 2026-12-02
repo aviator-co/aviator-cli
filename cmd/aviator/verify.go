@@ -26,6 +26,7 @@ var verifyFlags struct {
 	Preview             string
 	ExternalEvidence    bool
 	Draft               bool
+	WarmPreview         bool
 	JSON                bool
 }
 
@@ -36,7 +37,7 @@ var verifySubmitOnlyFlags = []string{
 	"working-branch", "target-branch", "spec", "scenario-guidance", "external-evidence", "draft",
 }
 
-var verifyTriggerOnlyFlags = []string{"evaluator-only", "force", "regenerate-scenarios"}
+var verifyTriggerOnlyFlags = []string{"evaluator-only", "force", "regenerate-scenarios", "warm-preview"}
 
 // noWorkingBranchWarning covers the one thing a submission gives up without
 // --working-branch: with no branch to match on, the session can only reach a PR
@@ -85,6 +86,14 @@ var verifyCmd = &cobra.Command{
 		"it is changed again (here or with aviator edit --preview). Without a\n" +
 		"choice, the first run saves the repo default by name, so going back to\n" +
 		"the repo default later means passing that config's name.\n" +
+		"\n" +
+		"--warm-preview (aviator verify r/123 --warm-preview) starts the session's\n" +
+		"sandbox preview without starting a run, waits for it to come up, and\n" +
+		"prints its URL, for looking at the change yourself. A running preview is\n" +
+		"reused and its idle timeout pushed out, so running it again keeps the\n" +
+		"preview warm. With --preview it boots that config when no preview is up.\n" +
+		"As with the dashboard's Launch Preview, a session with no preview config\n" +
+		"of its own keeps the booted one for its runs; one that has a config keeps it.\n" +
 		"\n" +
 		"--force reuses the session's scenarios. --regenerate-scenarios\n" +
 		"\"<feedback>\" rewrites them before the run, with the feedback saying\n" +
@@ -223,6 +232,9 @@ func runVerifyTrigger(cmd *cobra.Command, arg string) error {
 	if err != nil {
 		return err
 	}
+	if verifyFlags.WarmPreview {
+		return runVerifyWarmPreview(cmd.Context(), runbookNumber)
+	}
 	client, err := api.NewClient()
 	if err != nil {
 		return err
@@ -277,7 +289,8 @@ func init() {
 	f.BoolVar(&verifyFlags.Force, "force", false,
 		"start a fresh full run even if an equivalent run already exists (trigger mode only)")
 	f.StringVar(&verifyFlags.Preview, "preview", "",
-		"preview config the session's runs use instead of the repo default; sticks until changed")
+		"preview config the session's runs use instead of the repo default; sticks until changed "+
+			"(with --warm-preview, the config to boot)")
 	f.BoolVar(&verifyFlags.ExternalEvidence, "external-evidence", false,
 		"create a draft that waits for scenarios and evidence you submit from your own run (submit mode only)")
 	f.StringVar(&verifyFlags.RegenerateScenarios, "regenerate-scenarios", "",
@@ -287,6 +300,13 @@ func init() {
 	// Stacked Verify is behind a per-user allowlist.
 	_ = f.MarkHidden("draft")
 	verifyCmd.MarkFlagsMutuallyExclusive("external-evidence", "draft")
+	f.BoolVar(&verifyFlags.WarmPreview, "warm-preview", false,
+		"start or keep warm the session's sandbox preview and print its URL; starts no run (trigger mode only)")
+	for _, name := range verifyTriggerOnlyFlags {
+		if name != "warm-preview" {
+			verifyCmd.MarkFlagsMutuallyExclusive("warm-preview", name)
+		}
+	}
 	f.BoolVar(&verifyFlags.JSON, "json", false, "print the result as a single JSON object instead of the human summary")
 }
 
