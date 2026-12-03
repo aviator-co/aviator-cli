@@ -24,6 +24,7 @@ var verifyFlags struct {
 	Force               bool
 	RegenerateScenarios string
 	Preview             string
+	KeepWarm            bool
 	ExternalEvidence    bool
 	Draft               bool
 	JSON                bool
@@ -85,6 +86,8 @@ var verifyCmd = &cobra.Command{
 		"it is changed again (here or with aviator edit --preview). Without a\n" +
 		"choice, the first run saves the repo default by name, so going back to\n" +
 		"the repo default later means passing that config's name.\n" +
+		"\n" +
+		keepWarmHelp +
 		"\n" +
 		"--force reuses the session's scenarios. --regenerate-scenarios\n" +
 		"\"<feedback>\" rewrites them before the run, with the feedback saying\n" +
@@ -161,6 +164,7 @@ func runVerifySubmit(cmd *cobra.Command) error {
 		SpecFile:           spec,
 		PreviewConfigName:  verifyFlags.Preview,
 		ScenarioGuidance:   guidance,
+		KeepPreviewWarm:    keepWarmFlag(cmd, verifyFlags.KeepWarm),
 		Draft:              verifyFlags.ExternalEvidence || verifyFlags.Draft,
 	})
 	if err != nil {
@@ -172,6 +176,7 @@ func runVerifySubmit(cmd *cobra.Command) error {
 		fmt.Fprintf(os.Stderr, "%s %s\n", colors.Warning("warning:"), noWorkingBranchWarning)
 	}
 	warnPreviewNotApplied(verifyFlags.Preview, resp.PreviewConfigName)
+	warnKeepWarmNotApplied(keepWarmFlag(cmd, verifyFlags.KeepWarm), resp.KeepPreviewWarm)
 	if verifyFlags.JSON {
 		return printJSON(newVerifySubmitJSON(resp))
 	}
@@ -188,6 +193,9 @@ func runVerifySubmit(cmd *cobra.Command) error {
 	if name := deref(resp.PreviewConfigName); name != "" {
 		fmt.Printf("  Preview config: %s\n", name)
 	}
+	if resp.KeepPreviewWarm != nil && *resp.KeepPreviewWarm {
+		fmt.Printf("  Keep preview warm: on\n")
+	}
 	// Both flags send draft: true, so the hint follows the flag, not resp.Draft.
 	if verifyFlags.ExternalEvidence {
 		fmt.Printf("  Draft: runs once evidence for the PR's head commit is submitted\n")
@@ -202,6 +210,15 @@ func runVerifySubmit(cmd *cobra.Command) error {
 }
 
 func runVerifyTrigger(cmd *cobra.Command, arg string) error {
+	if cmd.Flags().Changed("keep-warm") {
+		id := "r/<number>"
+		if n, err := parseRunbookID(arg); err == nil {
+			id = formatRunbookID(n)
+		}
+		return errors.Errorf(
+			"--keep-warm only applies when submitting a new verification; change it on an existing session with aviator edit %s --keep-warm[=false]",
+			id)
+	}
 	for _, name := range verifySubmitOnlyFlags {
 		if cmd.Flags().Changed(name) {
 			return errors.Errorf(
@@ -278,6 +295,8 @@ func init() {
 		"start a fresh full run even if an equivalent run already exists (trigger mode only)")
 	f.StringVar(&verifyFlags.Preview, "preview", "",
 		"preview config the session's runs use instead of the repo default; sticks until changed")
+	f.BoolVar(&verifyFlags.KeepWarm, "keep-warm", false,
+		"boot the session's sandbox preview on each new commit so it's ready when opened (submit mode only)")
 	f.BoolVar(&verifyFlags.ExternalEvidence, "external-evidence", false,
 		"create a draft that waits for scenarios and evidence you submit from your own run (submit mode only)")
 	f.StringVar(&verifyFlags.RegenerateScenarios, "regenerate-scenarios", "",
@@ -296,6 +315,7 @@ type verifySubmitJSON struct {
 	TargetBranch      string  `json:"target_branch"`
 	CriteriaCount     int     `json:"criteria_count"`
 	PreviewConfigName *string `json:"preview_config_name"`
+	KeepPreviewWarm   *bool   `json:"keep_preview_warm"`
 	Draft             bool    `json:"draft"`
 }
 
@@ -306,6 +326,7 @@ func newVerifySubmitJSON(resp *api.SubmitVerifyResponse) verifySubmitJSON {
 		TargetBranch:      resp.TargetBranch,
 		CriteriaCount:     len(resp.AcceptanceCriteria),
 		PreviewConfigName: resp.PreviewConfigName,
+		KeepPreviewWarm:   resp.KeepPreviewWarm,
 		Draft:             resp.Draft,
 	}
 }

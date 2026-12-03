@@ -12,6 +12,7 @@ type SubmitVerifyRequest struct {
 	SpecFile           *SpecFile  `json:"spec_file,omitempty"`
 	PreviewConfigName  string     `json:"preview_config_name,omitempty"`
 	ScenarioGuidance   string     `json:"scenario_guidance,omitempty"`
+	KeepPreviewWarm    *bool      `json:"keep_preview_warm,omitempty"`
 	// Draft creates the session as a draft, which runs nothing until its
 	// evidence is submitted or, for a stacked session, until marked ready.
 	Draft bool `json:"draft,omitempty"`
@@ -25,6 +26,7 @@ type SubmitVerifyResponse struct {
 	TargetBranch       string   `json:"target_branch"`
 	AcceptanceCriteria []string `json:"acceptance_criteria"`
 	PreviewConfigName  *string  `json:"preview_config_name"`
+	KeepPreviewWarm    *bool    `json:"keep_preview_warm"`
 	Draft              bool     `json:"draft"`
 }
 
