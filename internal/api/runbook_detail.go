@@ -29,6 +29,7 @@ type RunbookDetail struct {
 	// PreviewConfigName is the preview config the session's runs use; the
 	// latest run's config is on LatestVerification.
 	PreviewConfigName *string `json:"preview_config_name"`
+	KeepPreviewWarm   *bool   `json:"keep_preview_warm"`
 	// State (draft, active, archived) and Members are set only for stacked
 	// sessions; older backends and unstacked sessions leave them out.
 	State   *string         `json:"state,omitempty"`

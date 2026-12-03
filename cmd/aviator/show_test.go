@@ -337,3 +337,27 @@ func TestFormatRunbookDetailHandles(t *testing.T) {
 		}
 	}
 }
+
+func TestShowKeepPreviewWarm(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		value    *bool
+		wantLine bool
+		wantJSON any
+	}{
+		{"on", ptr(true), true, true},
+		{"off", ptr(false), false, false},
+		{"older backend", nil, false, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			d := &api.RunbookDetail{RunbookNumber: 5, PreviewConfigName: ptr("docs"), KeepPreviewWarm: tc.value}
+			out := formatRunbookDetail(d, nil, false)
+			if got := strings.Contains(out, "  Preview config: docs\n  Keep preview warm: on\n"); got != tc.wantLine {
+				t.Errorf("output =\n%s", out)
+			}
+			if got := decodeJSON(t, newShowJSON(d, nil, false)); got["keep_preview_warm"] != tc.wantJSON {
+				t.Errorf("keep_preview_warm = %v, want %v", got["keep_preview_warm"], tc.wantJSON)
+			}
+		})
+	}
+}

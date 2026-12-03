@@ -112,6 +112,9 @@ func formatRunbookDetail(d *api.RunbookDetail, runs []api.VerificationRun, moreR
 	if name := deref(d.PreviewConfigName); name != "" {
 		fmt.Fprintf(&b, "  Preview config: %s\n", name)
 	}
+	if d.KeepPreviewWarm != nil && *d.KeepPreviewWarm {
+		b.WriteString("  Keep preview warm: on\n")
+	}
 
 	b.WriteString(formatMembers(d.Members))
 
@@ -269,6 +272,7 @@ type showJSON struct {
 	Runs               []runJSON         `json:"runs"`
 	RunsHasMore        bool              `json:"runs_has_more"`
 	PreviewConfigName  *string           `json:"preview_config_name"`
+	KeepPreviewWarm    *bool             `json:"keep_preview_warm"`
 	// State, Members, SplitFrom and SplitInto describe a stacked session; null and [] otherwise.
 	State        *string      `json:"state"`
 	SplitFrom    *string      `json:"split_from"`
@@ -304,6 +308,7 @@ func newShowJSON(d *api.RunbookDetail, runs []api.VerificationRun, moreRuns bool
 		Criteria:           make([]criterionJSON, 0, len(d.AcceptanceCriteria)),
 		LatestVerification: newVerificationJSON(d.LatestVerification),
 		PreviewConfigName:  d.PreviewConfigName,
+		KeepPreviewWarm:    d.KeepPreviewWarm,
 		Runs:               make([]runJSON, 0, len(runs)),
 		RunsHasMore:        moreRuns,
 		State:              d.State,
