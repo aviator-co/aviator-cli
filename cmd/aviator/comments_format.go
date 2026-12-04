@@ -150,17 +150,12 @@ func formatThreadCommentBy(c *api.ThreadComment) string {
 	return strings.Join(parts, " ")
 }
 
-// firstLine is s's first non-blank line, cut to width runes with an ellipsis.
+// firstLine is s's first non-blank line, cut like truncateTitle.
 func firstLine(s string, width int) string {
 	for line := range strings.SplitSeq(strings.TrimSpace(s), "\n") {
-		line = strings.TrimSpace(line)
-		if line == "" {
-			continue
+		if line = strings.TrimSpace(line); line != "" {
+			return truncateTitle(line, width)
 		}
-		if r := []rune(line); len(r) > width {
-			return string(r[:width-1]) + "…"
-		}
-		return line
 	}
 	return ""
 }

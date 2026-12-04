@@ -113,7 +113,7 @@ func TestFormatCommentAnchor(t *testing.T) {
 
 func TestFormatCommentAnchorCell(t *testing.T) {
 	for want, a := range map[string]api.CommentAnchor{
-		"criterion: Login redirects to the dashboar…": {
+		"criterion: Login redirects to the…": {
 			Type: "criterion", StableID: "3f2a", Label: "Login redirects to the dashboard after sign in",
 		},
 		"criterion":   {Type: "criterion", StableID: "3f2a"},
@@ -144,10 +144,10 @@ func TestFormatThreadCommentBy(t *testing.T) {
 
 func TestFirstLine(t *testing.T) {
 	for want, s := range map[string]string{
-		"first": "\n\n  first  \nsecond",
-		"abcd…": "abcdefgh",
-		"":      "  \n ",
-		"héllo": "héllo",
+		"first":  "\n\n  first  \nsecond",
+		"abcde…": "abcdefgh",
+		"":       "  \n ",
+		"héllo":  "héllo",
 	} {
 		if got := firstLine(s, 5); got != want {
 			t.Errorf("firstLine(%q) = %q, want %q", s, got, want)
