@@ -192,7 +192,7 @@ func readPayloadFile(path string) ([]byte, error) {
 }
 
 // parseID accepts a bare number or the #<number> form the CLI prints for a
-// decision, invariant, or artifact, and names noun when arg is neither.
+// decision, invariant, or specbit, and names noun when arg is neither.
 func parseID(noun, arg string) (int, error) {
 	n, err := strconv.Atoi(strings.TrimPrefix(strings.TrimSpace(arg), "#"))
 	if err != nil || n <= 0 {

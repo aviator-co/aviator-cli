@@ -122,7 +122,7 @@ func TestParseID(t *testing.T) {
 	for noun, want := range map[string]string{
 		"decision":  `invalid decision ID "0", expected a positive number`,
 		"invariant": `invalid invariant ID "0", expected a positive number`,
-		"artifact":  `invalid artifact ID "0", expected a positive number`,
+		"specbit":   `invalid specbit ID "0", expected a positive number`,
 	} {
 		if _, err := parseID(noun, "0"); err == nil || err.Error() != want {
 			t.Errorf("parseID(%q, \"0\") = %v, want %q", noun, err, want)

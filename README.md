@@ -258,25 +258,76 @@ https://docs.aviator.co/verify/how-to-guides/submitting-evidence-from-your-own-r
 
 ### Describe how a change is built
 
-Artifacts are the diagrams and notes a session's review page shows beside the
-code: each one has a Mermaid diagram, a markdown body, or both, plus the files
-it's about. A PR author's coding agent usually writes them.
+Specbits are the short tables, notes, and diagrams a session's review page
+shows in its Overview: each one has a Mermaid diagram, a markdown body, or
+both, plus the files it's about. A PR author's coding agent usually writes
+them. (The HTTP API still calls them artifacts, at
+`/api/v1/verify/<n>/artifacts`; the CLI translates. `aviator artifacts` still
+works as an alias.)
 
 ```bash
-aviator artifacts list r/123                           # the current set, one row per artifact
-aviator artifacts show r/123 31                        # one artifact by the id list prints, with its Mermaid source
-aviator artifacts submit r/123 --file artifacts.json   # replace the set, - reads stdin
+aviator specbits list r/123                          # the current set, one row per specbit
+aviator specbits show r/123 31                       # one specbit by the id list prints, with its Mermaid source
+aviator specbits submit r/123 --file specbits.json   # replace the set, - reads stdin
+aviator specbits guidance                            # what this repo asks specbits to cover for this branch
 ```
 
-A submit replaces the session's whole set, so send every artifact every time.
+A submit replaces the session's whole set, so send every specbit every time.
 Earlier sets stay attached to the verification runs that started with them.
-To change one artifact, edit the `artifact_set` from `list --json` and submit
-it again without its `id` and `created_at` or the artifacts' `id`s, which the
+To change one specbit, edit the `specbit_set` from `list --json` and submit
+it again without its `id` and `created_at` or the specbits' `id`s, which the
 server rejects. Put in your own `author` and the current `head_sha`, or drop
-`head_sha` so file links follow the run's commit.
-`aviator artifacts submit --help` has the file format. It needs a user access
+`head_sha` so file links follow the run's commit. The file's list goes under
+`specbits`; files that use the older `artifacts` key still work.
+`aviator specbits submit --help` has the file format. It needs a user access
 token (`aviator login` or a personal token). `--json` prints the result as a
 single JSON object.
+
+#### Specbit guidance
+
+A repository can say what its team wants specbits to cover, in markdown files
+with a small frontmatter block:
+
+```markdown
+---
+category: "Data model"
+paths: ["migrations/**", "src/**/models.py"]
+---
+The table or column before and after, and whether existing rows need a backfill.
+```
+
+`category` (required) is the tab the specbit goes under. `paths` (optional)
+follow `.gitignore` rules, as `paths` in `verify.yml` do: a pattern without a
+`/` matches at any depth (`*.py` matches `src/payments/models.py`), a leading
+`/` anchors it, a trailing `/` matches a directory and everything under it,
+`**` spans directories, and `!` excludes what an earlier pattern matched, the
+last matching pattern winning. A list of only `!` patterns matches nothing.
+Files live in two places:
+
+- `.aviator/specbits/*.md` at the repository root. `paths` resolve from the
+  root, and a file without them applies to every change. `general.md` is the
+  conventional repo-wide file. A `README.md` there is left alone, so the
+  folder can explain itself.
+- `<name>.specbits.md` in any other directory, next to the code. `paths`
+  resolve from that directory, as in a `.gitignore` there, so they only match
+  files under it, and a file without them applies to every change under it.
+
+Every file that applies counts; none overrides another, so a change to
+`src/payments/x.py` gets both `src/src.specbits.md` and
+`src/payments/payments.specbits.md`.
+
+`aviator specbits guidance` prints the files that apply to what the current
+branch changes: the diff from its merge base with the remote default branch
+(`origin/HEAD`, or `--base <ref>`), plus uncommitted and untracked files. It
+reads only the local checkout, skips files git ignores, and needs no login.
+On a branch stacked on another branch, pass `--base <parent-branch>`, or the
+parent's changes count too. `--all` lists every guidance file in the
+repository instead. A file with broken frontmatter or no `category` is skipped
+with a warning. `--json` prints `{base, changed_files, guidance: [{path,
+category, paths, matched_files, body}], warnings}`, where `changed_files` is
+every path compared, sorted, so an empty one means nothing changed rather than
+nothing applied. With `--all` nothing is compared, so `base` and
+`changed_files` are left out.
 
 ### Manage baseline invariants
 
