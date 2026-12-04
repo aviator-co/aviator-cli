@@ -26,7 +26,10 @@ var commentsCmd = &cobra.Command{
 		"criterion, the intent, a scenario, a step, evidence, or a decision, and\n" +
 		"ones on the session's pull requests copied from GitHub. A comment's id\n" +
 		"says which: av_<n> or gh_<n>. A thread goes by its first comment's id,\n" +
-		"and any of its comments' ids finds it.",
+		"and any of its comments' ids finds it.\n" +
+		"\n" +
+		"list and show read them. apply opens, replies to, edits, and resolves\n" +
+		"threads from a JSON batch, each item on its own.",
 }
 
 var commentsListFlags struct {

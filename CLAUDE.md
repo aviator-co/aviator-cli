@@ -36,6 +36,7 @@ cmd/aviator/        # CLI entry point + commands (one file per command)
   decisions.go      # `aviator decisions <list|show|apply>`
   decisions_format.go  # text rendering for the decisions commands
   comments.go       # `aviator comments <list|show>` (hidden) + commentsError
+  comments_apply.go # `aviator comments apply` -> POST batch, per-item results
   comments_format.go  # text rendering + `--json` structs for the comments commands
   artifacts.go      # `aviator artifacts <list|show|submit>`
   artifacts_format.go  # text rendering + `--json` structs for the artifacts commands
@@ -250,7 +251,13 @@ The CLI targets endpoints in the `mergeit` backend:
   threads oldest first with every comment,
   `?status=open|resolved&source=aviator|github&page=&per_page=`, with
   `has_more` and `github_synced_at` (null until copied, and always null when
-  the account doesn't copy GitHub comments).
+  the account doesn't copy GitHub comments). `POST` takes `{threads: [...]}`
+  and applies each item on its own, answering `{results: [{ok, thread} |
+  {ok: false, error, message}]}` in request order; it needs a user
+  credential. `gh_` items take one reply and `resolved`, at most 10 per
+  request, and post to GitHub as the caller; `unconfirmed` means it may have
+  posted and must not be retried. `aviator comments apply` sends its file
+  unchanged and exits non-zero when any item failed.
 
 - `/api/v1/verify/<n>/artifacts` — for `aviator artifacts`. `PUT` takes
   `{summary?, head_sha?, author: {role, model?, harness?, skills?},
