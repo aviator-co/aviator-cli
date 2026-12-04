@@ -258,7 +258,9 @@ The CLI targets endpoints in the `mergeit` backend:
   request, and post to GitHub as the caller; `unconfirmed` means it may have
   posted and must not be retried. `aviator comments apply` sends its file
   unchanged, waits up to 5 minutes for the answer since the server runs the
-  whole batch first, and exits non-zero when any item failed.
+  whole batch first (a gateway can cut it off sooner: 30s on Aviator cloud),
+  and exits non-zero when any item failed. A 5xx, timeout, or dropped
+  connection may have applied items; a 4xx or a failed session renewal didn't.
 
 - `/api/v1/verify/<n>/artifacts` — for `aviator artifacts`. `PUT` takes
   `{summary?, head_sha?, author: {role, model?, harness?, skills?},

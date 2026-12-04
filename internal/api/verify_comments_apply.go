@@ -23,14 +23,15 @@ type ApplyCommentsResponse struct {
 	Results []CommentResult `json:"results"`
 }
 
-// applyCommentsTimeout outlasts the server's worst case before it answers: 10
-// GitHub items, each up to two GitHub writes of up to ~15s.
+// applyCommentsTimeout is how long apply waits for the whole batch to run. A
+// gateway can cut the request off sooner (30s on Aviator cloud's load balancer).
 var applyCommentsTimeout = 5 * time.Minute
 
 // MaybeAppliedError is an ApplyComments failure after the batch was sent (a
 // timeout, a dropped connection, or a 5xx), so items may have applied and
-// posted to GitHub. A 4xx is a plain refusal: the server checks the whole
-// batch's shape before applying any item.
+// posted to GitHub. A 4xx, or a 401 whose session can't be renewed, is a
+// plain refusal: the server checks the caller and the whole batch's shape
+// before applying any item.
 type MaybeAppliedError struct {
 	Err error
 }
@@ -55,7 +56,9 @@ func (c *Client) ApplyComments(ctx context.Context, runbookNumber int, body []by
 	long.http = &hc
 	var out ApplyCommentsResponse
 	if err := long.doPayload(ctx, http.MethodPost, commentsPath(runbookNumber), body, &out); err != nil {
-		if ae := (*Error)(nil); errors.As(err, &ae) && ae.Status < http.StatusInternalServerError {
+		var ae *Error
+		var re *renewError
+		if errors.As(err, &re) || (errors.As(err, &ae) && ae.Status < http.StatusInternalServerError) {
 			return nil, err
 		}
 		return nil, &MaybeAppliedError{Err: err}

@@ -65,8 +65,10 @@ var commentsApplyCmd = &cobra.Command{
 		"`aviator comments show` instead of sending it again.\n" +
 		"\n" +
 		"Exits non-zero when any item failed. The server answers once the whole\n" +
-		"batch has run, which can take minutes with GitHub items; if the request\n" +
-		"fails after sending, check with `aviator comments list` before resending.",
+		"batch has run, which can take minutes with GitHub items, and a gateway\n" +
+		"can cut the request off first while the server may still be applying\n" +
+		"it. If the request fails after sending, wait a minute, then check with\n" +
+		"`aviator comments list` before resending.",
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		runbookNumber, err := parseRunbookID(args[0])
@@ -133,8 +135,9 @@ func countFailed(results []api.CommentResult) int {
 func commentsApplyError(err error) error {
 	var maybe *api.MaybeAppliedError
 	if errors.As(err, &maybe) {
-		return errors.Errorf("%v; items may have applied and posted to GitHub, so check with "+
-			"`aviator comments list` or `aviator comments show` before sending them again", maybe.Err)
+		return errors.Errorf("%v; items may have applied and posted to GitHub, and the server may still "+
+			"be applying them, so wait a minute, then check with `aviator comments list` or "+
+			"`aviator comments show` before sending them again", maybe.Err)
 	}
 	return commentsError(err)
 }

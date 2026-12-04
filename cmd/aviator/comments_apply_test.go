@@ -78,8 +78,9 @@ func TestCommentResultsFailures(t *testing.T) {
 
 func TestCommentsApplyError(t *testing.T) {
 	sent := &api.MaybeAppliedError{Err: &api.Error{Status: http.StatusBadGateway, Message: "bad gateway"}}
-	want := "aviator API error (502): bad gateway; items may have applied and posted to GitHub, so check with " +
-		"`aviator comments list` or `aviator comments show` before sending them again"
+	want := "aviator API error (502): bad gateway; items may have applied and posted to GitHub, and the server " +
+		"may still be applying them, so wait a minute, then check with `aviator comments list` or " +
+		"`aviator comments show` before sending them again"
 	if err := commentsApplyError(sent); err == nil || err.Error() != want {
 		t.Errorf("maybe applied: %v", err)
 	}
