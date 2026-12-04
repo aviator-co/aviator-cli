@@ -131,6 +131,8 @@ type scenariosJSON struct {
 
 type scenarioJSON struct {
 	Summary           string             `json:"summary"`
+	Setup             *string            `json:"setup,omitempty"`
+	SubmissionSetup   *string            `json:"submission_setup,omitempty"`
 	Status            string             `json:"status"`
 	TerminationReason *string            `json:"termination_reason"`
 	FailureReason     *string            `json:"failure_reason"`
@@ -172,6 +174,8 @@ func newScenariosJSON(s *api.VerifyScenarios) scenariosJSON {
 	for _, sr := range s.ScenarioRuns {
 		sc := scenarioJSON{
 			Summary:           sr.Scenario.Summary,
+			Setup:             sr.Scenario.Setup,
+			SubmissionSetup:   sr.Scenario.SubmissionSetup,
 			Status:            sr.Status,
 			TerminationReason: sr.TerminationReason,
 			FailureReason:     sr.FailureReason,

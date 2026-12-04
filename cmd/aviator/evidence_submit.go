@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"unicode/utf8"
 
 	"emperror.dev/errors"
 	"github.com/aviator-co/aviator-cli/internal/api"
@@ -37,6 +38,11 @@ var evidenceSubmitCmd = &cobra.Command{
 		"saying what the file shows. Paths are relative to the manifest. A\n" +
 		"scenario may pin the criteria it covers by stable key or invariant id\n" +
 		"(from aviator show); the rest are mapped when a run starts.\n" +
+		"\n" +
+		"An optional `setup` (at most 4000 characters), at the top level for\n" +
+		"the whole submission or on a scenario for that scenario, says how the\n" +
+		"evidence was produced: the stack that ran, data created, anything\n" +
+		"stubbed. It keeps step text to what was done.\n" +
 		"\n" +
 		"Submitting replaces whatever was submitted before. Files already\n" +
 		"in the submission it replaces, or in one a run judged, are not\n" +
@@ -191,11 +197,13 @@ func init() {
 // per evidence entry, which the CLI turns into a content type and size.
 type manifestFile struct {
 	CommitSHA string             `json:"commit_sha"`
+	Setup     string             `json:"setup"`
 	Scenarios []manifestScenario `json:"scenarios"`
 }
 
 type manifestScenario struct {
 	Summary  string              `json:"summary"`
+	Setup    string              `json:"setup"`
 	Steps    []manifestStep      `json:"steps"`
 	Criteria []manifestCriterion `json:"criteria"`
 }
@@ -268,14 +276,20 @@ func loadEvidenceManifest(path, commit string) (*loadedManifest, error) {
 	if len(file.Scenarios) == 0 {
 		return nil, errors.New("the manifest lists no scenarios")
 	}
+	if utf8.RuneCountInString(file.Setup) > maxSetupLength {
+		return nil, errors.Errorf("setup is over %d characters", maxSetupLength)
+	}
 
 	base := filepath.Dir(path)
-	loaded := &loadedManifest{manifest: api.EvidenceManifest{CommitSHA: commit}}
+	loaded := &loadedManifest{manifest: api.EvidenceManifest{CommitSHA: commit, Setup: file.Setup}}
 	for si, scenario := range file.Scenarios {
 		if strings.TrimSpace(scenario.Summary) == "" {
 			return nil, errors.Errorf("scenario %d needs a summary", si+1)
 		}
-		apiScenario := api.ManifestScenario{Summary: scenario.Summary}
+		if utf8.RuneCountInString(scenario.Setup) > maxSetupLength {
+			return nil, errors.Errorf("scenario %d setup is over %d characters", si+1, maxSetupLength)
+		}
+		apiScenario := api.ManifestScenario{Summary: scenario.Summary, Setup: scenario.Setup}
 		for ci, criterion := range scenario.Criteria {
 			if (criterion.StableKey == nil) == (criterion.BaselineInvariantID == nil) {
 				return nil, errors.Errorf("scenario %d criteria %d needs exactly one of stable_key or baseline_invariant_id", si+1, ci+1)
@@ -339,6 +353,8 @@ func loadEvidenceManifest(path, commit string) (*loadedManifest, error) {
 	}
 	return loaded, nil
 }
+
+const maxSetupLength = 4000
 
 var fullSHA = regexp.MustCompile(`^[0-9a-f]{40}$`)
 
