@@ -43,6 +43,7 @@ var registry = []Adapter{
 		install: "install the verify-submit skill from " +
 			"https://github.com/aviator-co/agent-plugins into your Codex skills directory.",
 	},
+	cursorAgent{},
 }
 
 func (a settingsAgent) ID() string          { return a.id }

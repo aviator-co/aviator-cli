@@ -104,9 +104,14 @@ func contextOf(t *testing.T, out string) (event, text string) {
 			HookEventName     string `json:"hookEventName"`
 			AdditionalContext string `json:"additionalContext"`
 		} `json:"hookSpecificOutput"`
+		// Cursor's response has no event name.
+		CursorContext string `json:"additional_context"`
 	}
 	if err := json.Unmarshal([]byte(out), &resp); err != nil {
 		t.Fatalf("parse %q: %v", out, err)
+	}
+	if resp.CursorContext != "" {
+		return "", resp.CursorContext
 	}
 	return resp.HookSpecificOutput.HookEventName, resp.HookSpecificOutput.AdditionalContext
 }

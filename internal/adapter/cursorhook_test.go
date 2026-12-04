@@ -1,0 +1,210 @@
+package adapter
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func cursorHooksPath(t *testing.T) string {
+	t.Helper()
+	return filepath.Join(t.TempDir(), ".cursor", "hooks.json")
+}
+
+func cursorEntries(t *testing.T, path, event string) []map[string]any {
+	t.Helper()
+	hooks, ok := readJSON(t, path)["hooks"].(map[string]any)
+	if !ok {
+		t.Fatalf("%s has no hooks object", path)
+	}
+	list, _ := hooks[event].([]any)
+	out := make([]map[string]any, 0, len(list))
+	for _, e := range list {
+		out = append(out, e.(map[string]any))
+	}
+	return out
+}
+
+func TestCursorInstallWritesVersionAndEveryEvent(t *testing.T) {
+	path := cursorHooksPath(t)
+	change, err := installCursorHook(path)
+	if err != nil || change != ChangeAdded {
+		t.Fatalf("install = %v, %v; want added", change, err)
+	}
+	if v := readJSON(t, path)["version"]; v != float64(1) {
+		t.Errorf("version = %v, want 1", v)
+	}
+	for _, ev := range cursorEvents {
+		entries := cursorEntries(t, path, ev.name)
+		if len(entries) != 1 {
+			t.Fatalf("%s has %d entries, want 1", ev.name, len(entries))
+		}
+		if m, _ := entries[0]["matcher"].(string); m != ev.matcher {
+			t.Errorf("%s matcher = %q, want %q", ev.name, m, ev.matcher)
+		}
+		if c := entries[0]["command"].(string); !strings.Contains(c, "aviator hooks "+ev.subcommand+" --agent=cursor") {
+			t.Errorf("%s command = %q", ev.name, c)
+		}
+	}
+
+	change, err = installCursorHook(path)
+	if err != nil || change != ChangeNone {
+		t.Fatalf("second install = %v, %v; want no change", change, err)
+	}
+}
+
+func TestCursorInstallThenUninstallRestoresTheFile(t *testing.T) {
+	path := cursorHooksPath(t)
+	original := `{
+  "version": 1,
+  "hooks": {
+    "afterFileEdit": [{ "command": "./format.sh" }],
+    "preToolUse": [{ "command": "./guard.sh", "matcher": "Shell" }]
+  }
+}
+`
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(original), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if change, err := installCursorHook(path); err != nil || change != ChangeAdded {
+		t.Fatalf("install = %v, %v; want added", change, err)
+	}
+	if got := cursorEntries(t, path, "preToolUse"); len(got) != 2 || got[0]["command"] != "./guard.sh" {
+		t.Fatalf("preToolUse = %v, want the user's guard first, then ours", got)
+	}
+	if change, err := uninstallCursorHook(path); err != nil || change != ChangeRemoved {
+		t.Fatalf("uninstall = %v, %v; want removed", change, err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(data) != original {
+		t.Errorf("uninstall left\n%s\nwant\n%s", data, original)
+	}
+}
+
+func TestCursorUninstallRemovesAFileItCreated(t *testing.T) {
+	path := cursorHooksPath(t)
+	if _, err := installCursorHook(path); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := uninstallCursorHook(path); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Errorf("hooks.json still exists after uninstall: %v", err)
+	}
+}
+
+func TestCursorInstallReplacesAWrongMatcher(t *testing.T) {
+	path := cursorHooksPath(t)
+	stale := `{"version": 1, "hooks": {"preToolUse": [{"command": "aviator hooks pre-tool-use --agent=cursor", "matcher": "Bash"}]}}`
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(stale), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if change, err := installCursorHook(path); err != nil || change != ChangeUpdated {
+		t.Fatalf("install = %v, %v; want updated", change, err)
+	}
+	entries := cursorEntries(t, path, "preToolUse")
+	if len(entries) != 1 || entries[0]["matcher"] != cursorShellTool {
+		t.Errorf("preToolUse = %v, want one Shell entry", entries)
+	}
+}
+
+func cursorOutput(t *testing.T, emit func(*bytes.Buffer) error) string {
+	t.Helper()
+	var out bytes.Buffer
+	if err := emit(&out); err != nil {
+		t.Fatal(err)
+	}
+	if out.Len() == 0 {
+		return ""
+	}
+	var resp map[string]string
+	if err := json.Unmarshal(out.Bytes(), &resp); err != nil {
+		t.Fatalf("parse %q: %v", out.String(), err)
+	}
+	return resp["additional_context"]
+}
+
+func TestCursorEmitsOnItsShellTool(t *testing.T) {
+	a := cursorAgent{}
+	pre := func(payload string) string {
+		return cursorOutput(t, func(b *bytes.Buffer) error { return a.EmitPreToolUse(strings.NewReader(payload), b) })
+	}
+	post := func(payload string) string {
+		return cursorOutput(t, func(b *bytes.Buffer) error { return a.EmitPostToolUse(strings.NewReader(payload), b) })
+	}
+
+	if got := pre(`{"tool_name":"Shell","tool_input":{"command":"gh pr create"}}`); got != reminderText {
+		t.Errorf("PR command: got %q, want the reminder", got)
+	}
+	if got := pre(`{"tool_name":"Bash","tool_input":{"command":"gh pr create"}}`); got != "" {
+		t.Errorf("Claude's tool name: got %q, want nothing", got)
+	}
+	if got := pre(`{"tool_name":"Shell","tool_input":{"command":"go test ./..."}}`); got != "" {
+		t.Errorf("unrelated command: got %q, want nothing", got)
+	}
+	if got := post(`{"tool_name":"Shell","tool_input":{"command":"git commit -m x"}}`); got != commitOrPushText {
+		t.Errorf("commit: got %q, want the criteria question", got)
+	}
+}
+
+// The fallback is what a teammate without the CLI sees, so it must be a
+// response Cursor can read.
+func TestCursorSessionStartFallbackIsValidJSON(t *testing.T) {
+	var cmd string
+	for _, ev := range cursorEvents {
+		if ev.subcommand == "session-start" {
+			cmd = cursorCallback(ev.subcommand)
+		}
+	}
+	sh := exec.CommandContext(t.Context(), "sh", "-c", cmd)
+	sh.Env = []string{"PATH=/nonexistent"}
+	out, err := sh.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var resp map[string]string
+	if err := json.Unmarshal(out, &resp); err != nil {
+		t.Fatalf("parse %q: %v", out, err)
+	}
+	if resp["additional_context"] != missingCLIText {
+		t.Errorf("additional_context = %q, want the missing-CLI text", resp["additional_context"])
+	}
+}
+
+// A CLI from before Cursor support rejects --agent=cursor, and Cursor drops a
+// failed hook's output, so the fallback has to speak for it.
+func TestCursorSessionStartReportsAnOutdatedCLI(t *testing.T) {
+	bin := t.TempDir()
+	fake := "#!/bin/sh\necho 'error: unknown agent \"cursor\"' >&2\nexit 1\n"
+	if err := os.WriteFile(filepath.Join(bin, "aviator"), []byte(fake), 0o755); err != nil { //nolint:gosec // the stub has to be executable
+		t.Fatal(err)
+	}
+	cmd := cursorCallback("session-start")
+	sh := exec.CommandContext(t.Context(), "/bin/sh", "-c", cmd)
+	sh.Env = []string{"PATH=" + bin + ":/usr/bin:/bin"}
+	out, err := sh.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var resp map[string]string
+	if err := json.Unmarshal(out, &resp); err != nil {
+		t.Fatalf("parse %q: %v", out, err)
+	}
+	if resp["additional_context"] != outdatedCLIText {
+		t.Errorf("additional_context = %q, want the update text", resp["additional_context"])
+	}
+}
