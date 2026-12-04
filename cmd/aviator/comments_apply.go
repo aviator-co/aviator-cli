@@ -29,7 +29,7 @@ var commentsApplyCmd = &cobra.Command{
 		"again, so send only the failed items again.\n" +
 		"\n" +
 		"  {\"threads\": [\n" +
-		"    {\"anchor\": {\"type\": \"criterion\", \"stable_id\": \"3f2a...\"},\n" +
+		"    {\"anchor\": {\"type\": \"criterion\", \"stable_key\": \"3f2a...\"},\n" +
 		"     \"author\": {\"role\": \"coding_agent\", \"model\": \"claude-fable-5-1\", \"harness\": \"claude-code\"},\n" +
 		"     \"comments\": [{\"body\": \"why this criterion can't pass yet\"}]},\n" +
 		"    {\"id\": \"av_12\", \"author\": {\"role\": \"person\"},\n" +
@@ -42,7 +42,7 @@ var commentsApplyCmd = &cobra.Command{
 		"An item without an id opens a thread and needs an anchor and a first\n" +
 		"comment; the rest of its comments are replies. An anchor has a type\n" +
 		"(criterion, intent, scenario, step, evidence) and the one id that type\n" +
-		"takes: a criterion's stable_id or baseline_invariant_id, scenario_id,\n" +
+		"takes: a criterion's stable_key or baseline_invariant_id, scenario_id,\n" +
 		"scenario_step_id, or evidence_id; intent takes none.\n" +
 		"\n" +
 		"An item with an id changes the thread holding that comment, which can be\n" +
