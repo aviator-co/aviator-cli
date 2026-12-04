@@ -23,8 +23,10 @@ var commentsApplyCmd = &cobra.Command{
 	Use:   "apply <id>",
 	Short: "Open, reply to, edit, and resolve comment threads from a JSON batch file",
 	Long: "Apply a batch of thread changes from a JSON file (- reads stdin). The\n" +
-		"file is sent as is and the server checks it. Each item applies on its\n" +
-		"own: a failed item changes nothing and the rest still apply.\n" +
+		"file is sent as is and the server checks it. Each item commits on its\n" +
+		"own and the rest still apply when one fails. A failed item changes\n" +
+		"nothing, except on GitHub (see below). An item sent again applies\n" +
+		"again, so send only the failed items again.\n" +
 		"\n" +
 		"  {\"threads\": [\n" +
 		"    {\"anchor\": {\"type\": \"criterion\", \"stable_id\": \"3f2a...\"},\n" +
@@ -62,7 +64,9 @@ var commentsApplyCmd = &cobra.Command{
 		"that fails as unconfirmed may already be on GitHub: check it with\n" +
 		"`aviator comments show` instead of sending it again.\n" +
 		"\n" +
-		"Exits non-zero when any item failed.",
+		"Exits non-zero when any item failed. The server answers once the whole\n" +
+		"batch has run, which can take minutes with GitHub items; if the request\n" +
+		"fails after sending, check with `aviator comments list` before resending.",
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		runbookNumber, err := parseRunbookID(args[0])
@@ -79,7 +83,7 @@ var commentsApplyCmd = &cobra.Command{
 		}
 		resp, err := client.ApplyComments(cmd.Context(), runbookNumber, body)
 		if err != nil {
-			return commentsError(err)
+			return commentsApplyError(err)
 		}
 		if commentsFlags.JSON {
 			if err := printJSON(newCommentResultsJSON(runbookNumber, resp.Results)); err != nil {
@@ -124,13 +128,37 @@ func countFailed(results []api.CommentResult) int {
 	return n
 }
 
-// commentResultsError fails the command when any item failed, after the
-// results are printed, so scripts can tell from the exit code.
-func commentResultsError(results []api.CommentResult) error {
-	if failed := countFailed(results); failed > 0 {
-		return errors.Errorf("%d of %d %s failed", failed, len(results), english.PluralWord(len(results), "item", ""))
+// commentsApplyError says when items may have applied despite the error, so
+// the batch isn't blindly sent again and its GitHub writes posted twice.
+func commentsApplyError(err error) error {
+	var maybe *api.MaybeAppliedError
+	if errors.As(err, &maybe) {
+		return errors.Errorf("%v; items may have applied and posted to GitHub, so check with "+
+			"`aviator comments list` or `aviator comments show` before sending them again", maybe.Err)
 	}
-	return nil
+	return commentsError(err)
+}
+
+// commentResultsError fails the command when any item failed, after the
+// results are printed, so scripts can tell from the exit code. It says the
+// rest applied, since resending them would apply them again.
+func commentResultsError(results []api.CommentResult) error {
+	failed := countFailed(results)
+	if failed == 0 {
+		return nil
+	}
+	msg := fmt.Sprintf("%d of %d %s failed", failed, len(results), english.PluralWord(len(results), "item", ""))
+	if applied := len(results) - failed; applied > 0 {
+		msg += fmt.Sprintf("; the other %d applied, so send only the failed %s again",
+			applied, english.PluralWord(failed, "item", ""))
+	}
+	for i := range results {
+		if results[i].Error == errorUnconfirmed {
+			msg += "; check unconfirmed ones with `aviator comments show` first"
+			break
+		}
+	}
+	return errors.New(msg)
 }
 
 type commentResultJSON struct {

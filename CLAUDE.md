@@ -257,7 +257,8 @@ The CLI targets endpoints in the `mergeit` backend:
   credential. `gh_` items take one reply and `resolved`, at most 10 per
   request, and post to GitHub as the caller; `unconfirmed` means it may have
   posted and must not be retried. `aviator comments apply` sends its file
-  unchanged and exits non-zero when any item failed.
+  unchanged, waits up to 5 minutes for the answer since the server runs the
+  whole batch first, and exits non-zero when any item failed.
 
 - `/api/v1/verify/<n>/artifacts` — for `aviator artifacts`. `PUT` takes
   `{summary?, head_sha?, author: {role, model?, harness?, skills?},
