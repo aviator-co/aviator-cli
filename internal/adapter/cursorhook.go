@@ -132,6 +132,9 @@ type cursorEntry struct {
 
 // cursorCallback runs from the project directory, since Cursor runs user-level
 // hooks from ~/.cursor, where the CLI can't find the repo's own config.
+//
+// TODO: support Windows. Cursor runs hooks there through PowerShell, which
+// can't parse these POSIX commands, so Cursor on Windows gets no reminders.
 func cursorCallback(subcommand string) string {
 	cd := `[ -n "$CURSOR_PROJECT_DIR" ] && cd "$CURSOR_PROJECT_DIR"; `
 	if subcommand != "session-start" {
@@ -269,6 +272,33 @@ func uninstallCursorHook(path string) (Change, error) {
 		}
 	}
 	return ChangeRemoved, writeSettings(path, doc)
+}
+
+// cursorHooksRunHere reports whether this hook runs inside Cursor, which sets
+// CURSOR_VERSION for every hook including the Claude Code ones it imports, and
+// Cursor's own Aviator hooks are installed for the user or the project.
+func cursorHooksRunHere() bool {
+	if os.Getenv("CURSOR_VERSION") == "" {
+		return false
+	}
+	a := cursorAgent{}
+	paths := []string{a.HookFile(ScopeSelf, "")}
+	if dir := os.Getenv("CURSOR_PROJECT_DIR"); dir != "" {
+		paths = append(paths, a.HookFile(ScopeTeam, dir))
+	}
+	for _, path := range paths {
+		if path == "" {
+			continue
+		}
+		_, events, err := readSettings(path)
+		if err != nil {
+			continue
+		}
+		if found, err := ourCursorHooks(events); err == nil && len(found) > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 func cursorEventFor(name, subcommand string) (hookEvent, bool) {

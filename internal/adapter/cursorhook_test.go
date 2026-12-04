@@ -246,3 +246,45 @@ func TestCursorCallbacksRunFromTheProject(t *testing.T) {
 		}
 	}
 }
+
+func TestClaudeHooksDeferToCursorsOwn(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	project := t.TempDir()
+	t.Setenv("CURSOR_PROJECT_DIR", project)
+	claude := Find("claude")
+	sessionStart := func() string {
+		var out bytes.Buffer
+		if err := claude.EmitSessionStart(&out, true); err != nil {
+			t.Fatal(err)
+		}
+		return out.String()
+	}
+	commit := func() string {
+		var out bytes.Buffer
+		payload := `{"tool_name":"Bash","tool_input":{"command":"git commit -m x"}}`
+		if err := claude.EmitPostToolUse(strings.NewReader(payload), &out); err != nil {
+			t.Fatal(err)
+		}
+		return out.String()
+	}
+
+	t.Setenv("CURSOR_VERSION", "3.32.25")
+	if sessionStart() == "" || commit() == "" {
+		t.Fatal("Claude hooks in Cursor went quiet without Cursor's own hooks installed")
+	}
+
+	if _, err := installCursorHook(filepath.Join(project, ".cursor", "hooks.json")); err != nil {
+		t.Fatal(err)
+	}
+	if got := sessionStart(); got != "" {
+		t.Errorf("session start in Cursor with its own hooks = %q, want nothing", got)
+	}
+	if got := commit(); got != "" {
+		t.Errorf("commit in Cursor with its own hooks = %q, want nothing", got)
+	}
+
+	t.Setenv("CURSOR_VERSION", "")
+	if sessionStart() == "" || commit() == "" {
+		t.Error("Claude Code itself went quiet because the repo has Cursor hooks")
+	}
+}
