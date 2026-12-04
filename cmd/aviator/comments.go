@@ -92,8 +92,11 @@ func noCommentsMessage(runbookNumber int) string {
 	if f.Status != "" {
 		kind = append(kind, f.Status)
 	}
-	if f.Source != "" {
-		kind = append(kind, f.Source)
+	switch f.Source {
+	case "comment":
+		kind = append(kind, "Aviator")
+	case "github":
+		kind = append(kind, "GitHub")
 	}
 	kind = append(kind, "comment threads")
 	return fmt.Sprintf("No %s on %s.", strings.Join(kind, " "), formatRunbookID(runbookNumber))
