@@ -26,7 +26,7 @@ func formatCommentThreadTable(threads []api.CommentThread) string {
 			first = firstLine(t.Comments[0].Body, firstLineWidth)
 		}
 		fmt.Fprintf(w, "%s\t%s\t%s\t%d\t%s\t%s\n",
-			t.ID, t.Source, formatThreadStatus(t), len(t.Comments), formatCommentAnchor(&t.Anchor), first)
+			t.ID, t.Source, formatThreadStatus(t), len(t.Comments), formatCommentAnchorCell(&t.Anchor), first)
 	}
 	_ = w.Flush()
 	return b.String()
@@ -62,6 +62,20 @@ func formatCommentAnchor(a *api.CommentAnchor) string {
 				s += fmt.Sprintf(" #%d", id)
 			}
 		}
+	}
+	return s
+}
+
+// anchorLabelWidth caps a criterion's label in the table's anchor column.
+const anchorLabelWidth = 32
+
+// formatCommentAnchorCell is the table's anchor: a criterion has no id to
+// show, so its shortened label tells rows on different criteria apart. Show
+// prints the full label under the anchor instead.
+func formatCommentAnchorCell(a *api.CommentAnchor) string {
+	s := formatCommentAnchor(a)
+	if label := firstLine(a.Label, anchorLabelWidth); a.Type == "criterion" && label != "" {
+		s += ": " + label
 	}
 	return s
 }

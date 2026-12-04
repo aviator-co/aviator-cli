@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"net/url"
-	"strconv"
 )
 
 // CommentAnchor is what a thread is on. Type is criterion, intent, session,
@@ -106,12 +105,7 @@ func (c *Client) ListComments(
 	if params.Source != "" {
 		query.Set("source", params.Source)
 	}
-	if params.Page > 0 {
-		query.Set("page", strconv.Itoa(params.Page))
-	}
-	if params.PerPage > 0 {
-		query.Set("per_page", strconv.Itoa(params.PerPage))
-	}
+	setPage(query, params.Page, params.PerPage)
 	var out ListCommentsResponse
 	if err := c.getJSON(ctx, commentsPath(runbookNumber), query, &out); err != nil {
 		return nil, err

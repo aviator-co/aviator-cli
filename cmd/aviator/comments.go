@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"net/http"
 	"strconv"
 	"strings"
 
@@ -66,8 +65,8 @@ var commentsListCmd = &cobra.Command{
 			out.GithubSyncedAt = resp.GithubSyncedAt
 			return printJSON(out)
 		}
-		if f.Source == "github" && resp.GithubSyncedAt == nil {
-			fmt.Println(colors.Faint("GitHub comments aren't fully copied yet, or this account doesn't copy them."))
+		if f.Source != "comment" && resp.GithubSyncedAt == nil {
+			fmt.Println(colors.Faint(githubNotSyncedWarning))
 		}
 		if len(resp.Threads) == 0 {
 			fmt.Println(noCommentsMessage(runbookNumber))
@@ -80,6 +79,10 @@ var commentsListCmd = &cobra.Command{
 		return nil
 	},
 }
+
+// githubNotSyncedWarning covers every reason the server leaves github_synced_at null.
+const githubNotSyncedWarning = "GitHub comments may be missing: not copied yet, " +
+	"not copied for this account, or no linked pull request."
 
 // noCommentsMessage says what was listed, and past the last page says that
 // instead, since "no threads" there would be a lie.
@@ -138,19 +141,17 @@ func parseCommentID(arg string) (string, error) {
 	if n, err := strconv.Atoi(number); (prefix == "av" || prefix == "gh") && err == nil && n > 0 {
 		return s, nil
 	}
+	if n, err := strconv.Atoi(strings.TrimPrefix(s, "#")); err == nil && n > 0 {
+		return "", errors.Errorf(
+			"invalid comment ID %q, expected av_<number> or gh_<number>; a decision comment #%d is av_%d", arg, n, n)
+	}
 	return "", errors.Errorf("invalid comment ID %q, expected av_<number> or gh_<number>", arg)
 }
 
 // commentsError reports a bare 404 or 405, which a backend without the
 // comments routes answers, as unsupported rather than as a missing session.
 func commentsError(err error) error {
-	var ae *api.Error
-	if errors.As(err, &ae) && ae.Code == "" &&
-		(ae.Status == http.StatusNotFound || ae.Status == http.StatusMethodNotAllowed) {
-		return errors.Errorf("this Aviator backend doesn't support comments yet; %s %s returned %d",
-			ae.Method, ae.Path, ae.Status)
-	}
-	return err
+	return unsupportedError(err, "comments")
 }
 
 func init() {

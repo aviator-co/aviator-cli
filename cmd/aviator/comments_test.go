@@ -54,10 +54,25 @@ func TestCommentsListTable(t *testing.T) {
 		"ID      SOURCE  STATUS    COMMENTS  ANCHOR                     FIRST COMMENT\n",
 		"gh_301  github  resolved  1         PR #12 a.go:40 (outdated)  nit\n",
 		"See more threads --page 2",
+		githubNotSyncedWarning,
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("table lacks %q:\n%s", want, out)
 		}
+	}
+}
+
+func TestCommentsListEmptyGithubNotSynced(t *testing.T) {
+	t.Cleanup(func() { commentsListFlags.Source = "" })
+	useTestServer(t, `{"threads":[],"page":1,"per_page":20,"has_more":false,"github_synced_at":null}`)
+	out := runCommand(t, commentsListCmd, "r/4")
+	if want := githubNotSyncedWarning + "\nNo comment threads on r/4.\n"; out != want {
+		t.Errorf("out = %q, want %q", out, want)
+	}
+	useTestServer(t, `{"threads":[],"page":1,"per_page":20,"has_more":false,"github_synced_at":null}`)
+	out = runCommand(t, commentsListCmd, "r/4", "--source", "comment")
+	if want := "No Aviator comment threads on r/4.\n"; out != want {
+		t.Errorf("out = %q, want %q", out, want)
 	}
 }
 
@@ -82,7 +97,6 @@ func TestCommentsShow(t *testing.T) {
 func TestFormatCommentAnchor(t *testing.T) {
 	no := false
 	for want, a := range map[string]api.CommentAnchor{
-		"criterion":        {Type: "criterion", StableID: "3f2a", Label: "long text"},
 		"decision #7":      {Type: "decision", DecisionID: 7},
 		"step #3":          {Type: "step", ScenarioStepID: 3},
 		"intent":           {Type: "intent"},
@@ -92,6 +106,20 @@ func TestFormatCommentAnchor(t *testing.T) {
 		"evidence #900001": {Type: "evidence", EvidenceID: 900001},
 	} {
 		if got := formatCommentAnchor(&a); got != want {
+			t.Errorf("got %q, want %q", got, want)
+		}
+	}
+}
+
+func TestFormatCommentAnchorCell(t *testing.T) {
+	for want, a := range map[string]api.CommentAnchor{
+		"criterion: Login redirects to the dashboar…": {
+			Type: "criterion", StableID: "3f2a", Label: "Login redirects to the dashboard after sign in",
+		},
+		"criterion":   {Type: "criterion", StableID: "3f2a"},
+		"decision #7": {Type: "decision", DecisionID: 7, Label: "Keep the cache"},
+	} {
+		if got := formatCommentAnchorCell(&a); got != want {
 			t.Errorf("got %q, want %q", got, want)
 		}
 	}
@@ -137,6 +165,10 @@ func TestParseCommentID(t *testing.T) {
 		if _, err := parseCommentID(arg); err == nil {
 			t.Errorf("parseCommentID(%q) accepted", arg)
 		}
+	}
+	want := `invalid comment ID "#23", expected av_<number> or gh_<number>; a decision comment #23 is av_23`
+	if _, err := parseCommentID("#23"); err == nil || err.Error() != want {
+		t.Errorf("parseCommentID(#23) = %v, want %q", err, want)
 	}
 }
 
