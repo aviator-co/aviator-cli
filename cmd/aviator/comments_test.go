@@ -37,7 +37,7 @@ func TestCommentsListJSON(t *testing.T) {
 	thread := parsed["threads"].([]any)[0].(map[string]any)
 	anchor := thread["anchor"].(map[string]any)
 	if parsed["id"] != "r/4" || parsed["has_more"] != true || parsed["github_synced_at"] == nil ||
-		anchor["pr_number"] != 12.0 || anchor["outdated"] != true || anchor["stable_id"] != nil {
+		anchor["pr_number"] != 12.0 || anchor["outdated"] != true || anchor["stable_key"] != nil {
 		t.Errorf("json = %s", out)
 	}
 	comment := thread["comments"].([]any)[0].(map[string]any)
@@ -70,7 +70,7 @@ func TestCommentsListEmptyGithubNotSynced(t *testing.T) {
 		t.Errorf("out = %q, want %q", out, want)
 	}
 	useTestServer(t, `{"threads":[],"page":1,"per_page":20,"has_more":false,"github_synced_at":null}`)
-	out = runCommand(t, commentsListCmd, "r/4", "--source", "comment")
+	out = runCommand(t, commentsListCmd, "r/4", "--source", "aviator")
 	if want := "No Aviator comment threads on r/4.\n"; out != want {
 		t.Errorf("out = %q, want %q", out, want)
 	}
@@ -114,9 +114,9 @@ func TestFormatCommentAnchor(t *testing.T) {
 func TestFormatCommentAnchorCell(t *testing.T) {
 	for want, a := range map[string]api.CommentAnchor{
 		"criterion: Login redirects to the…": {
-			Type: "criterion", StableID: "3f2a", Label: "Login redirects to the dashboard after sign in",
+			Type: "criterion", StableKey: ptr("3f2a"), Label: "Login redirects to the dashboard after sign in",
 		},
-		"criterion":   {Type: "criterion", StableID: "3f2a"},
+		"criterion":   {Type: "criterion", BaselineInvariantID: ptr(42)},
 		"decision #7": {Type: "decision", DecisionID: 7, Label: "Keep the cache"},
 	} {
 		if got := formatCommentAnchorCell(&a); got != want {

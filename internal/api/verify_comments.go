@@ -11,20 +11,22 @@ import (
 // written in Aviator, and line, file, or issue_comment for one copied from
 // GitHub. Only the fields of its type are set; Label is the text the anchor
 // names (a criterion, scenario, specbit, or decision title) when there is one.
+// A criterion has at most one of StableKey and BaselineInvariantID.
 type CommentAnchor struct {
-	Type           string `json:"type"`
-	Label          string `json:"label"`
-	StableID       string `json:"stable_id"`
-	DecisionID     int    `json:"decision_id"`
-	SpecbitID      int    `json:"specbit_id"`
-	ScenarioID     int    `json:"scenario_id"`
-	ScenarioStepID int    `json:"scenario_step_id"`
-	EvidenceID     int    `json:"evidence_id"`
-	PRNumber       int    `json:"pr_number"`
-	Path           string `json:"path"`
-	Line           int    `json:"line"`
-	Side           string `json:"side"`
-	Outdated       *bool  `json:"outdated"`
+	Type                string  `json:"type"`
+	Label               string  `json:"label"`
+	StableKey           *string `json:"stable_key"`
+	BaselineInvariantID *int    `json:"baseline_invariant_id"`
+	DecisionID          int     `json:"decision_id"`
+	SpecbitID           int     `json:"specbit_id"`
+	ScenarioID          int     `json:"scenario_id"`
+	ScenarioStepID      int     `json:"scenario_step_id"`
+	EvidenceID          int     `json:"evidence_id"`
+	PRNumber            int     `json:"pr_number"`
+	Path                string  `json:"path"`
+	Line                int     `json:"line"`
+	Side                string  `json:"side"`
+	Outdated            *bool   `json:"outdated"`
 }
 
 // GithubUser is the GitHub account behind a comment copied from GitHub.
@@ -57,7 +59,7 @@ type ThreadComment struct {
 }
 
 // CommentThread is a thread of comments, identified by its first comment's
-// id. Source is comment (written in Aviator) or github. CanReply and
+// id. Source is aviator (written in Aviator) or github. CanReply and
 // CanResolve say what the caller can do to it: a decision's thread can't be
 // resolved, and a GitHub thread needs the caller's GitHub account connected.
 type CommentThread struct {
@@ -73,7 +75,7 @@ type CommentThread struct {
 }
 
 // ListCommentsParams filters and pages GET /api/v1/verify/<n>/comments.
-// Status is open or resolved and Source is comment or github, blank for both.
+// Status is open or resolved and Source is aviator or github, blank for both.
 // A zero Page or PerPage leaves it to the server (page 1, 20 per page, at most
 // 100).
 type ListCommentsParams struct {

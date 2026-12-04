@@ -13,8 +13,8 @@ const githubThreadJSON = `{"id":"gh_301","source":"github",` +
 	`"author_type":"human","minimized":false,"can_edit":false,` +
 	`"created_at":"2026-12-01T00:00:00Z","modified_at":"2026-12-01T00:00:00Z"}]}`
 
-const aviatorThreadJSON = `{"id":"av_12","source":"comment",` +
-	`"anchor":{"type":"criterion","stable_id":"3f2a","label":"Shows the badge"},` +
+const aviatorThreadJSON = `{"id":"av_12","source":"aviator",` +
+	`"anchor":{"type":"criterion","stable_key":"3f2a","baseline_invariant_id":null,"label":"Shows the badge"},` +
 	`"resolved":false,"resolved_by":null,"can_reply":true,"can_resolve":true,` +
 	`"url":"https://app.aviator.co/r/4?thread=12",` +
 	`"comments":[{"id":"av_12","body":"why","user":{"id":7,"name":"Theo","email":"t@x"},` +
@@ -34,7 +34,8 @@ func TestListComments(t *testing.T) {
 		gh.Anchor.Line != 40 || gh.Comments[0].GithubUser.Login != "octocat" {
 		t.Errorf("github thread = %+v", gh)
 	}
-	if av := resp.Threads[0]; av.Anchor.StableID != "3f2a" || av.Comments[0].User.Name != "Theo" {
+	if av := resp.Threads[0]; av.Anchor.StableKey == nil || *av.Anchor.StableKey != "3f2a" ||
+		av.Anchor.BaselineInvariantID != nil || av.Comments[0].User.Name != "Theo" {
 		t.Errorf("aviator thread = %+v", av)
 	}
 	if want := "GET /api/v1/verify/123/comments?page=2&per_page=5&source=github&status=open "; (*got)[0] != want {

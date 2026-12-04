@@ -69,9 +69,9 @@ func formatCommentAnchor(a *api.CommentAnchor) string {
 // anchorLabelWidth caps a criterion's label in the table's anchor column.
 const anchorLabelWidth = 32
 
-// formatCommentAnchorCell is the table's anchor: a criterion has no id to
-// show, so its shortened label tells rows on different criteria apart. Show
-// prints the full label under the anchor instead.
+// formatCommentAnchorCell is the table's anchor: a criterion's key means
+// nothing to a reader, so its shortened label tells rows on different criteria
+// apart. Show prints the key and the full label under the anchor instead.
 func formatCommentAnchorCell(a *api.CommentAnchor) string {
 	s := formatCommentAnchor(a)
 	if label := firstLine(a.Label, anchorLabelWidth); a.Type == "criterion" && label != "" {
@@ -83,7 +83,8 @@ func formatCommentAnchorCell(a *api.CommentAnchor) string {
 // formatCommentThreadDetail renders one thread and every comment in it.
 func formatCommentThreadDetail(t *api.CommentThread) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s %s\n", colors.Bold(t.ID), colors.Bold(formatCommentAnchor(&t.Anchor)))
+	fmt.Fprintf(&b, "%s %s%s\n", colors.Bold(t.ID), colors.Bold(formatCommentAnchor(&t.Anchor)),
+		formatHandle(t.Anchor.StableKey, t.Anchor.BaselineInvariantID))
 	if label := strings.TrimSpace(t.Anchor.Label); label != "" {
 		fmt.Fprintf(&b, "%s\n", indent(label, "  "))
 	}
@@ -161,19 +162,20 @@ func firstLine(s string, width int) string {
 }
 
 type commentAnchorJSON struct {
-	Type           string `json:"type"`
-	Label          string `json:"label,omitempty"`
-	StableID       string `json:"stable_id,omitempty"`
-	DecisionID     int    `json:"decision_id,omitempty"`
-	SpecbitID      int    `json:"specbit_id,omitempty"`
-	ScenarioID     int    `json:"scenario_id,omitempty"`
-	ScenarioStepID int    `json:"scenario_step_id,omitempty"`
-	EvidenceID     int    `json:"evidence_id,omitempty"`
-	PRNumber       int    `json:"pr_number,omitempty"`
-	Path           string `json:"path,omitempty"`
-	Line           int    `json:"line,omitempty"`
-	Side           string `json:"side,omitempty"`
-	Outdated       *bool  `json:"outdated,omitempty"`
+	Type                string  `json:"type"`
+	Label               string  `json:"label,omitempty"`
+	StableKey           *string `json:"stable_key,omitempty"`
+	BaselineInvariantID *int    `json:"baseline_invariant_id,omitempty"`
+	DecisionID          int     `json:"decision_id,omitempty"`
+	SpecbitID           int     `json:"specbit_id,omitempty"`
+	ScenarioID          int     `json:"scenario_id,omitempty"`
+	ScenarioStepID      int     `json:"scenario_step_id,omitempty"`
+	EvidenceID          int     `json:"evidence_id,omitempty"`
+	PRNumber            int     `json:"pr_number,omitempty"`
+	Path                string  `json:"path,omitempty"`
+	Line                int     `json:"line,omitempty"`
+	Side                string  `json:"side,omitempty"`
+	Outdated            *bool   `json:"outdated,omitempty"`
 }
 
 type commentResolverJSON struct {

@@ -248,7 +248,7 @@ The CLI targets endpoints in the `mergeit` backend:
   Aviator) or `gh_<n>` (copied from GitHub); a thread goes by its first
   comment's id and `GET /<id>` finds it from any of its comments. `GET` lists
   threads oldest first with every comment,
-  `?status=open|resolved&source=comment|github&page=&per_page=`, with
+  `?status=open|resolved&source=aviator|github&page=&per_page=`, with
   `has_more` and `github_synced_at` (null until copied, and always null when
   the account doesn't copy GitHub comments).
 

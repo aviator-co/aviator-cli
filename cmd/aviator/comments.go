@@ -65,7 +65,7 @@ var commentsListCmd = &cobra.Command{
 			out.GithubSyncedAt = resp.GithubSyncedAt
 			return printJSON(out)
 		}
-		if f.Source != "comment" && resp.GithubSyncedAt == nil {
+		if f.Source != "aviator" && resp.GithubSyncedAt == nil {
 			fmt.Println(colors.Faint(githubNotSyncedWarning))
 		}
 		if len(resp.Threads) == 0 {
@@ -96,7 +96,7 @@ func noCommentsMessage(runbookNumber int) string {
 		kind = append(kind, f.Status)
 	}
 	switch f.Source {
-	case "comment":
+	case "aviator":
 		kind = append(kind, "Aviator")
 	case "github":
 		kind = append(kind, "GitHub")
@@ -160,7 +160,7 @@ func init() {
 
 	lf := commentsListCmd.Flags()
 	lf.StringVar(&commentsListFlags.Status, "status", "", "only open or resolved threads")
-	lf.StringVar(&commentsListFlags.Source, "source", "", "only comment (written in Aviator) or github threads")
+	lf.StringVar(&commentsListFlags.Source, "source", "", "only aviator (written in Aviator) or github threads")
 	lf.IntVar(&commentsListFlags.Page, "page", 1, "which page to show")
 	lf.IntVar(&commentsListFlags.Limit, "limit", 20, "threads per page (max 100)")
 
