@@ -117,8 +117,8 @@ func TestCursorInstallReplacesAWrongMatcher(t *testing.T) {
 		t.Fatalf("install = %v, %v; want updated", change, err)
 	}
 	entries := cursorEntries(t, path, "preToolUse")
-	if len(entries) != 1 || entries[0]["matcher"] != cursorShellTool {
-		t.Errorf("preToolUse = %v, want one Shell entry", entries)
+	if len(entries) != 1 || entries[0]["matcher"] != desiredCursorEntry(cursorEvents[2]).Matcher {
+		t.Errorf("preToolUse = %v, want one entry with our matcher", entries)
 	}
 }
 
@@ -156,21 +156,17 @@ func TestCursorEmitsOnItsShellTool(t *testing.T) {
 	if got := pre(`{"tool_name":"Shell","tool_input":{"command":"go test ./..."}}`); got != "" {
 		t.Errorf("unrelated command: got %q, want nothing", got)
 	}
+	if got := pre(`{"tool_name":"MCP:create_pull_request","tool_input":{}}`); got != reminderText {
+		t.Errorf("GitHub MCP PR tool: got %q, want the reminder", got)
+	}
 	if got := post(`{"tool_name":"Shell","tool_input":{"command":"git commit -m x"}}`); got != commitOrPushText {
 		t.Errorf("commit: got %q, want the criteria question", got)
 	}
 }
 
-// The fallback is what a teammate without the CLI sees, so it must be a
-// response Cursor can read.
 func TestCursorSessionStartFallbackIsValidJSON(t *testing.T) {
-	var cmd string
-	for _, ev := range cursorEvents {
-		if ev.subcommand == "session-start" {
-			cmd = cursorCallback(ev.subcommand)
-		}
-	}
-	sh := exec.CommandContext(t.Context(), "sh", "-c", cmd)
+	cmd := cursorCallback("session-start")
+	sh := exec.CommandContext(t.Context(), "/bin/sh", "-c", cmd)
 	sh.Env = []string{"PATH=/nonexistent"}
 	out, err := sh.Output()
 	if err != nil {
@@ -185,8 +181,6 @@ func TestCursorSessionStartFallbackIsValidJSON(t *testing.T) {
 	}
 }
 
-// A CLI from before Cursor support rejects --agent=cursor, and Cursor drops a
-// failed hook's output, so the fallback has to speak for it.
 func TestCursorSessionStartReportsAnOutdatedCLI(t *testing.T) {
 	bin := t.TempDir()
 	fake := "#!/bin/sh\necho 'error: unknown agent \"cursor\"' >&2\nexit 1\n"
@@ -204,7 +198,51 @@ func TestCursorSessionStartReportsAnOutdatedCLI(t *testing.T) {
 	if err := json.Unmarshal(out, &resp); err != nil {
 		t.Fatalf("parse %q: %v", out, err)
 	}
-	if resp["additional_context"] != outdatedCLIText {
+	if resp["additional_context"] != failedCLIText {
 		t.Errorf("additional_context = %q, want the update text", resp["additional_context"])
+	}
+}
+
+func TestCursorInstallEditsAnOutdatedEntryInPlace(t *testing.T) {
+	path := cursorHooksPath(t)
+	old := `{
+  "version": 1,
+  "hooks": {
+    "preToolUse": [
+      { "command": "./guard.sh" },
+      { "command": "aviator hooks pre-tool-use --agent=cursor", "matcher": "Shell", "timeout": 5 },
+      { "command": "./after.sh" }
+    ]
+  }
+}
+`
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(old), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if change, err := installCursorHook(path); err != nil || change != ChangeUpdated {
+		t.Fatalf("install = %v, %v; want updated", change, err)
+	}
+	entries := cursorEntries(t, path, "preToolUse")
+	if len(entries) != 3 {
+		t.Fatalf("preToolUse has %d entries, want 3", len(entries))
+	}
+	ours := entries[1]
+	want := desiredCursorEntry(cursorEvents[2])
+	if ours["command"] != want.Command || ours["matcher"] != want.Matcher {
+		t.Errorf("middle entry = %v, want our current command and matcher", ours)
+	}
+	if ours["timeout"] != float64(5) {
+		t.Errorf("timeout = %v, want the user's 5 kept", ours["timeout"])
+	}
+}
+
+func TestCursorCallbacksRunFromTheProject(t *testing.T) {
+	for _, ev := range cursorEvents {
+		if cmd := cursorCallback(ev.subcommand); !strings.HasPrefix(cmd, `[ -n "$CURSOR_PROJECT_DIR" ] && cd "$CURSOR_PROJECT_DIR"; `) {
+			t.Errorf("%s command doesn't start in the project: %q", ev.name, cmd)
+		}
 	}
 }

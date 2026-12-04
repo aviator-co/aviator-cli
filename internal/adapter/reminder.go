@@ -83,6 +83,14 @@ const missingCLIText = "This repository uses Aviator Verify, but the aviator CLI
 	"installed, so this session can't submit anything to it. Tell the user to install " +
 	"it with `brew install aviator-co/tap/aviator`, then sign in with `aviator login`."
 
+// failedCLIText covers a Cursor session-start callback that failed, most often
+// because the CLI predates Cursor support. Cursor drops a failed hook's output,
+// so without it the session would say nothing.
+const failedCLIText = "This repository uses Aviator Verify, but the aviator CLI couldn't run " +
+	"its Cursor hook, so this session didn't get the Verify instructions. Tell the user to " +
+	"update it with `brew upgrade aviator-co/tap/aviator`, or to run " +
+	"`aviator hooks session-start --agent=cursor` to see the error."
+
 // sessionText is the standing instruction. SessionStart delivers it before the
 // first prompt, which is the only point we can reach the agent ahead of a PR.
 // howToInstall is agent-specific, since /verify-submit arrives differently.

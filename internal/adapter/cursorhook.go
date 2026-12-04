@@ -5,6 +5,8 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 
@@ -12,15 +14,18 @@ import (
 	"github.com/tailscale/hujson"
 )
 
-// cursorShellTool is the name Cursor gives its shell tool in hook payloads.
 const cursorShellTool = "Shell"
 
+// cursorMCPPRTool matches the GitHub MCP server's PR call, which Cursor names
+// MCP:<tool>.
+var cursorMCPPRTool = regexp.MustCompile(`^MCP:.*create_pull_request$`)
+
 // cursorEvents mirror hookEvents in Cursor's camelCase names. Cursor applies
-// additional_context on all three.
+// additional_context on all three, preToolUse included, though its docs omit it.
 var cursorEvents = []hookEvent{
 	{name: "sessionStart", subcommand: "session-start"},
 	{name: "postToolUse", matcher: cursorShellTool, subcommand: "post-tool-use"},
-	{name: "preToolUse", matcher: cursorShellTool, subcommand: "pre-tool-use"},
+	{name: "preToolUse", matcher: cursorShellTool + "|MCP:.*create_pull_request", subcommand: "pre-tool-use"},
 }
 
 // cursorAgent writes Cursor's hooks.json, whose events hold flat entries
@@ -87,7 +92,8 @@ func (cursorAgent) EmitPreToolUse(stdin io.Reader, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
-	if in.ToolName != cursorShellTool || !isPRCommand(in.ToolInput.Command) {
+	shellPR := in.ToolName == cursorShellTool && isPRCommand(in.ToolInput.Command)
+	if !shellPR && !cursorMCPPRTool.MatchString(in.ToolName) {
 		return nil
 	}
 	return emitCursorContext(stdout, reminderText)
@@ -124,36 +130,34 @@ type cursorEntry struct {
 	Matcher string `json:"matcher,omitempty"`
 }
 
+// cursorCallback runs from the project directory, since Cursor runs user-level
+// hooks from ~/.cursor, where the CLI can't find the repo's own config.
 func cursorCallback(subcommand string) string {
+	cd := `[ -n "$CURSOR_PROJECT_DIR" ] && cd "$CURSOR_PROJECT_DIR"; `
 	if subcommand != "session-start" {
-		return callbackCommand(cursorID, subcommand)
+		return cd + callbackCommand(cursorID, subcommand)
 	}
 	missing, _ := marshalNoHTML(map[string]string{"additional_context": missingCLIText})
-	outdated, _ := marshalNoHTML(map[string]string{"additional_context": outdatedCLIText})
-	return "if command -v aviator >/dev/null 2>&1; then aviator hooks session-start --agent=" +
-		cursorID + " 2>/dev/null || echo " + shellQuote(string(outdated)) +
+	failed, _ := marshalNoHTML(map[string]string{"additional_context": failedCLIText})
+	return cd + "if command -v aviator >/dev/null 2>&1; then aviator hooks session-start --agent=" +
+		cursorID + " 2>/dev/null || echo " + shellQuote(string(failed)) +
 		"; else echo " + shellQuote(string(missing)) + "; fi"
 }
-
-// outdatedCLIText covers a CLI from before Cursor support, which rejects
-// --agent=cursor; Cursor drops a failed hook's output, so it would say nothing.
-const outdatedCLIText = "This repository uses Aviator Verify, but the installed aviator CLI " +
-	"couldn't run its Cursor hook, so this session can't get the Verify instructions. Tell the " +
-	"user to update it with `brew upgrade aviator-co/tap/aviator`."
 
 func desiredCursorEntry(ev hookEvent) cursorEntry {
 	return cursorEntry{Command: cursorCallback(ev.subcommand), Matcher: ev.matcher}
 }
 
 type cursorHook struct {
-	event  string
-	idx    int
-	entry  cursorEntry
-	subcmd string
+	event      string
+	idx        int
+	entry      cursorEntry
+	subcommand string
 }
 
-// installCursorHook leaves an entry of ours that already matches alone,
-// replaces one that doesn't, drops duplicates, and touches nothing else.
+// installCursorHook edits an entry of ours under the right event in place,
+// keeping any options the user added to it, drops duplicates and entries under
+// events we no longer use, appends what is missing, and touches nothing else.
 func installCursorHook(path string) (Change, error) {
 	doc, events, err := readSettings(path)
 	if err != nil {
@@ -165,23 +169,29 @@ func installCursorHook(path string) (Change, error) {
 	}
 
 	var stale []cursorHook
-	var missing []hookEvent
 	kept := map[string]bool{}
+	changed := false
 	for _, h := range found {
-		key := h.event + "/" + h.subcmd
-		want, ok := cursorEventFor(h.event, h.subcmd)
-		if ok && !kept[key] && h.entry == desiredCursorEntry(want) {
-			kept[key] = true
+		key := h.event + "/" + h.subcommand
+		want, ok := cursorEventFor(h.event, h.subcommand)
+		if !ok || kept[key] {
+			stale = append(stale, h)
 			continue
 		}
-		stale = append(stale, h)
+		kept[key] = true
+		edited, err := mendCursorEntry(doc, h, desiredCursorEntry(want))
+		if err != nil {
+			return ChangeNone, err
+		}
+		changed = changed || edited
 	}
+	var missing []hookEvent
 	for _, ev := range cursorEvents {
 		if !kept[ev.name+"/"+ev.subcommand] {
 			missing = append(missing, ev)
 		}
 	}
-	if len(stale) == 0 && len(missing) == 0 {
+	if !changed && len(stale) == 0 && len(missing) == 0 {
 		return ChangeNone, nil
 	}
 
@@ -205,6 +215,33 @@ func installCursorHook(path string) (Change, error) {
 		return ChangeUpdated, writeSettings(path, doc)
 	}
 	return ChangeAdded, writeSettings(path, doc)
+}
+
+// mendCursorEntry sets an entry's command and matcher to want, reporting
+// whether either changed.
+func mendCursorEntry(doc *hujson.Value, h cursorHook, want cursorEntry) (bool, error) {
+	entry := pointer("hooks", h.event, strconv.Itoa(h.idx))
+	edited := false
+	if h.entry.Command != want.Command {
+		if err := patch(doc, patchOp{Op: "replace", Path: entry + "/command", Value: want.Command}); err != nil {
+			return false, err
+		}
+		edited = true
+	}
+	if h.entry.Matcher != want.Matcher {
+		op := patchOp{Op: "replace", Path: entry + "/matcher", Value: want.Matcher}
+		switch {
+		case want.Matcher == "":
+			op = patchOp{Op: "remove", Path: entry + "/matcher"}
+		case doc.Find(entry+"/matcher") == nil:
+			op.Op = "add"
+		}
+		if err := patch(doc, op); err != nil {
+			return false, err
+		}
+		edited = true
+	}
+	return edited, nil
 }
 
 func uninstallCursorHook(path string) (Change, error) {
@@ -275,7 +312,7 @@ func ourCursorHooks(events map[string]json.RawMessage) ([]cursorHook, error) {
 			if !ours {
 				continue
 			}
-			found = append(found, cursorHook{event: name, idx: i, entry: e, subcmd: sub})
+			found = append(found, cursorHook{event: name, idx: i, entry: e, subcommand: sub})
 		}
 	}
 	return found, nil
@@ -303,7 +340,7 @@ func appendCursorEntry(doc *hujson.Value, ev hookEvent) error {
 
 // removeCursorHooks goes from the last index down so earlier indices stay valid.
 func removeCursorHooks(doc *hujson.Value, hooks []cursorHook) error {
-	sorted := append([]cursorHook(nil), hooks...)
+	sorted := slices.Clone(hooks)
 	sort.Slice(sorted, func(i, j int) bool {
 		if sorted[i].event != sorted[j].event {
 			return sorted[i].event < sorted[j].event

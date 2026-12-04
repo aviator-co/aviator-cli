@@ -315,8 +315,12 @@ func TestSessionStartIsAgentSpecific(t *testing.T) {
 		}
 		texts[a.ID()] = text
 	}
-	if texts["claude"] == texts["codex"] {
-		t.Error("every agent got identical instructions, so --agent buys nothing")
+	distinct := map[string]bool{}
+	for _, text := range texts {
+		distinct[text] = true
+	}
+	if len(distinct) != len(All()) {
+		t.Error("two agents got identical instructions, so --agent buys nothing")
 	}
 }
 
