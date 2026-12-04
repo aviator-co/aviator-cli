@@ -37,6 +37,7 @@ cmd/aviator/        # CLI entry point + commands (one file per command)
   artifacts.go      # `aviator artifacts <list|show|submit>`
   artifacts_format.go  # text rendering + `--json` structs for the artifacts commands
   attention.go      # `aviator attention` -> GET/POST /api/v1/inbox/attention
+  attention_list.go # `aviator attention list` -> GET /api/v1/inbox
   version.go        # `aviator version`
   helpers.go        # parseRepo(s), parseID, readSpecFile, readPayloadFile, collectCriteria, collectBody
 internal/
@@ -235,6 +236,18 @@ The CLI targets endpoints in the `mergeit` backend:
   submit` sends its file as the body unchanged and the server's strict
   models validate it, so an `id` in it is rejected. A backend without the
   route answers a bare 404/405, reported as unsupported.
+
+- `GET /api/v1/inbox` — for `aviator attention list`. `?sections=&limit=`,
+  `sections` comma-separated from `needs_your_review`, `returned_to_you`,
+  `approved`, `approved_by_me`, `waiting_for_reviewers`, `drafts`, `queued`
+  (default the first three), `limit` 1 to 50 per section (default 10). Needs
+  a user credential whose Aviator user has a linked GitHub account (400
+  `no-github-user`). Answers `{sections: [{name, count, pull_requests}]}`,
+  every section in inbox order with its full count; `pull_requests` is null
+  for a section not asked for, else rows `{repository, number, title, url,
+  author, session: {number, url} | null, has_attention, reason,
+  updated_at}`, most recently changed first. The human view asks only for
+  `needs_your_review`; `--json` leaves the default and adds `has_more`.
 
 - `/api/v1/inbox/attention` — for `aviator attention`. Both methods name the
   pull request by `repository` + `pull_number` or by `session` (the runbook
