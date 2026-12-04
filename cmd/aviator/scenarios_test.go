@@ -76,8 +76,27 @@ func TestScenariosJSON(t *testing.T) {
 	if _, ok := evidence[0].(map[string]any)["url"]; ok {
 		t.Errorf("evidence should not carry the API url: %v", evidence[0])
 	}
+	for _, key := range []string{"setup", "submission_setup"} {
+		if _, ok := scenario[key]; ok {
+			t.Errorf("%s should be omitted when unset: %v", key, scenario)
+		}
+	}
 	step := scenario["steps"].([]any)[0].(map[string]any)
 	if shot := evidence[1].(map[string]any); shot["step_id"] != step["id"] {
 		t.Errorf("screenshot step_id = %v, step id = %v", shot["step_id"], step["id"])
+	}
+}
+
+func TestScenariosJSONSetup(t *testing.T) {
+	setup, submissionSetup := "just dev against a seeded database", "local stack, GitHub stubbed"
+	got := decodeJSON(t, newScenariosJSON(&api.VerifyScenarios{
+		RunbookNumber: 123,
+		ScenarioRuns: []api.ScenarioRun{{Scenario: api.Scenario{
+			Summary: "log in", Setup: &setup, SubmissionSetup: &submissionSetup,
+		}}},
+	}))
+	scenario := got["scenarios"].([]any)[0].(map[string]any)
+	if scenario["setup"] != setup || scenario["submission_setup"] != submissionSetup {
+		t.Errorf("scenario = %v", scenario)
 	}
 }
