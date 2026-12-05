@@ -62,7 +62,9 @@ var commentsApplyCmd = &cobra.Command{
 		"conversation comment can't be resolved, and a reply to one starts a\n" +
 		"new thread. At most 10 GitHub items go in one batch. An item\n" +
 		"that fails as unconfirmed may already be on GitHub: check it with\n" +
-		"`aviator comments show` instead of sending it again.\n" +
+		"`aviator comments show` instead of sending it again, or, for a reply\n" +
+		"to a conversation comment, which lands as its own thread, look for it\n" +
+		"in `aviator comments list`.\n" +
 		"\n" +
 		"Exits non-zero when any item failed. The server answers once the whole\n" +
 		"batch has run, which can take minutes with GitHub items, and a gateway\n" +
