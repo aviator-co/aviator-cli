@@ -12,7 +12,7 @@ import (
 // formatSpecbitSet renders the set's summary, when it has one, and one row
 // per specbit. Title is the last column so the one unpadded cell carries the
 // long text.
-func formatSpecbitSet(runbookNumber int, s *api.ArtifactSet) string {
+func formatSpecbitSet(runbookNumber int, s *api.SpecbitSet) string {
 	var b strings.Builder
 	b.WriteString(colors.Bold(formatRunbookID(runbookNumber)))
 	if summary := strings.TrimSpace(deref(s.Summary)); summary != "" {
@@ -22,8 +22,8 @@ func formatSpecbitSet(runbookNumber int, s *api.ArtifactSet) string {
 	fmt.Fprintf(&b, "  %s\n\n", colors.Faint(formatSpecbitSetOrigin(s)))
 	w := tabwriter.NewWriter(&b, 0, 0, 2, ' ', 0)
 	fmt.Fprintln(w, "ID\tCATEGORY\tDIAGRAM\tBODY\tREFS\tTITLE")
-	for i := range s.Artifacts {
-		a := &s.Artifacts[i]
+	for i := range s.Specbits {
+		a := &s.Specbits[i]
 		fmt.Fprintf(w, "#%d\t%s\t%s\t%s\t%d\t%s\n", a.ID, a.Category,
 			yesNo(strings.TrimSpace(deref(a.Diagram)) != ""), yesNo(strings.TrimSpace(deref(a.Body)) != ""),
 			len(a.References), a.Title)
@@ -34,7 +34,7 @@ func formatSpecbitSet(runbookNumber int, s *api.ArtifactSet) string {
 
 // formatSpecbitSetOrigin says when, by whom, and at which commit the set
 // was submitted.
-func formatSpecbitSetOrigin(s *api.ArtifactSet) string {
+func formatSpecbitSetOrigin(s *api.SpecbitSet) string {
 	parts := []string{"submitted " + s.CreatedAt}
 	if s.Author != nil {
 		parts = append(parts, "as "+formatDecisionAuthor(*s.Author))
@@ -47,7 +47,7 @@ func formatSpecbitSetOrigin(s *api.ArtifactSet) string {
 
 // formatSpecbitDetail renders one specbit of set in full. The diagram is
 // printed unindented in a mermaid fence so it can be copied out as is.
-func formatSpecbitDetail(set *api.ArtifactSet, a *api.Artifact) string {
+func formatSpecbitDetail(set *api.SpecbitSet, a *api.Specbit) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s %s\n", colors.Bold(fmt.Sprintf("#%d", a.ID)), colors.Bold(a.Title))
 	parts := []string{a.Category}
@@ -111,7 +111,7 @@ type specbitSetResponseJSON struct {
 	SpecbitSet *specbitSetJSON `json:"specbit_set"`
 }
 
-func newSpecbitJSON(a *api.Artifact) specbitJSON {
+func newSpecbitJSON(a *api.Specbit) specbitJSON {
 	out := specbitJSON{
 		ID:         a.ID,
 		Category:   a.Category,
@@ -127,7 +127,7 @@ func newSpecbitJSON(a *api.Artifact) specbitJSON {
 	return out
 }
 
-func newSpecbitSetJSON(s *api.ArtifactSet) *specbitSetJSON {
+func newSpecbitSetJSON(s *api.SpecbitSet) *specbitSetJSON {
 	if s == nil {
 		return nil
 	}
@@ -137,15 +137,15 @@ func newSpecbitSetJSON(s *api.ArtifactSet) *specbitSetJSON {
 		HeadSHA:   s.HeadSHA,
 		Author:    newDecisionAuthorJSON(s.Author),
 		CreatedAt: s.CreatedAt,
-		Specbits:  make([]specbitJSON, 0, len(s.Artifacts)),
+		Specbits:  make([]specbitJSON, 0, len(s.Specbits)),
 	}
-	for i := range s.Artifacts {
-		out.Specbits = append(out.Specbits, newSpecbitJSON(&s.Artifacts[i]))
+	for i := range s.Specbits {
+		out.Specbits = append(out.Specbits, newSpecbitJSON(&s.Specbits[i]))
 	}
 	return out
 }
 
-func newSpecbitSetResponseJSON(runbookNumber int, s *api.ArtifactSet) specbitSetResponseJSON {
+func newSpecbitSetResponseJSON(runbookNumber int, s *api.SpecbitSet) specbitSetResponseJSON {
 	return specbitSetResponseJSON{ID: formatRunbookID(runbookNumber), SpecbitSet: newSpecbitSetJSON(s)}
 }
 
@@ -159,7 +159,7 @@ type specbitShowJSON struct {
 	Specbit   specbitJSON         `json:"specbit"`
 }
 
-func newSpecbitShowJSON(runbookNumber int, set *api.ArtifactSet, a *api.Artifact) specbitShowJSON {
+func newSpecbitShowJSON(runbookNumber int, set *api.SpecbitSet, a *api.Specbit) specbitShowJSON {
 	return specbitShowJSON{
 		ID:        formatRunbookID(runbookNumber),
 		HeadSHA:   set.HeadSHA,

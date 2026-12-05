@@ -77,6 +77,7 @@ func run() int {
 		go func() { notices <- update.Notice() }()
 	}
 
+	rootCmd.SetArgs(resolveArtifactsCommand(os.Args[1:], os.Stderr))
 	err := rootCmd.Execute()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "%s %s\n", colors.Failure("error:"), err)

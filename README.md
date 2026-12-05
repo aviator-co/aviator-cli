@@ -261,9 +261,7 @@ https://docs.aviator.co/verify/how-to-guides/submitting-evidence-from-your-own-r
 Specbits are the short tables, notes, and diagrams a session's review page
 shows in its Overview: each one has a Mermaid diagram, a markdown body, or
 both, plus the files it's about. A PR author's coding agent usually writes
-them. (The HTTP API still calls them artifacts, at
-`/api/v1/verify/<n>/artifacts`; the CLI translates. `aviator artifacts` still
-works as an alias.)
+them.
 
 ```bash
 aviator specbits list r/123                          # the current set, one row per specbit
