@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -198,4 +199,17 @@ func parseID(noun, arg string) (int, error) {
 		return 0, errors.Errorf("invalid %s ID %q, expected a positive number", noun, arg)
 	}
 	return n, nil
+}
+
+// unsupportedError rewrites the bare 404 or 405 (no JSON error code) a
+// backend without feature's routes answers into one message saying so; any
+// other error passes through unchanged.
+func unsupportedError(err error, feature string) error {
+	var ae *api.Error
+	if errors.As(err, &ae) && ae.Code == "" &&
+		(ae.Status == http.StatusNotFound || ae.Status == http.StatusMethodNotAllowed) {
+		return errors.Errorf("this Aviator backend doesn't support %s yet; %s %s returned %d",
+			feature, ae.Method, ae.Path, ae.Status)
+	}
+	return err
 }

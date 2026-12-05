@@ -140,16 +140,26 @@ func (c *Client) do(
 		if source, ok := c.tokens.(refresher); ok {
 			refreshed, err := source.ForceRefresh(ctx, token)
 			if errors.Is(err, auth.ErrSessionExpired) {
-				return 0, nil, nil, err
+				return 0, nil, nil, &renewError{err}
 			}
 			if err != nil {
-				return 0, nil, nil, errors.Wrap(err, "could not renew the Aviator session")
+				return 0, nil, nil, &renewError{errors.Wrap(err, "could not renew the Aviator session")}
 			}
 			return c.send(ctx, hc, method, path, payload, refreshed)
 		}
 	}
 	return status, header, data, nil
 }
+
+// renewError is a 401 whose session couldn't be renewed, so the server
+// refused the request and nothing it asked for happened.
+type renewError struct {
+	err error
+}
+
+func (e *renewError) Error() string { return e.err.Error() }
+
+func (e *renewError) Unwrap() error { return e.err }
 
 // send performs one request and reads its whole response.
 func (c *Client) send(

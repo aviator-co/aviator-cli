@@ -35,6 +35,9 @@ cmd/aviator/        # CLI entry point + commands (one file per command)
   invariants_insights_format.go # text rendering + `--json` structs for the analytics commands
   decisions.go      # `aviator decisions <list|show|apply>`
   decisions_format.go  # text rendering for the decisions commands
+  comments.go       # `aviator comments <list|show>` (hidden) + commentsError
+  comments_apply.go # `aviator comments apply` -> POST batch, per-item results
+  comments_format.go  # text rendering + `--json` structs for the comments commands
   artifacts.go      # `aviator artifacts <list|show|submit>`
   artifacts_format.go  # text rendering + `--json` structs for the artifacts commands
   version.go        # `aviator version`
@@ -241,6 +244,24 @@ The CLI targets endpoints in the `mergeit` backend:
   title, summary, or anchor. `aviator decisions apply` sends its file as the
   body unchanged and the server's strict models validate it.
 
+- `/api/v1/verify/<n>/comments` — for `aviator comments`, hidden until the
+  routes ship everywhere. Comment ids are strings, `av_<n>` (written in
+  Aviator) or `gh_<n>` (copied from GitHub); a thread goes by its first
+  comment's id and `GET /<id>` finds it from any of its comments. `GET` lists
+  threads oldest first with every comment,
+  `?status=open|resolved&source=aviator|github&page=&per_page=`, with
+  `has_more` and `github_synced_at` (null until copied, and always null when
+  the account doesn't copy GitHub comments). `POST` takes `{threads: [...]}`
+  and applies each item on its own, answering `{results: [{ok, thread} |
+  {ok: false, error, message}]}` in request order; it needs a user
+  credential. `gh_` items take one reply and `resolved`, at most 10 per
+  request, and post to GitHub as the caller; `unconfirmed` means it may have
+  posted and must not be retried. `aviator comments apply` sends its file
+  unchanged, waits up to 5 minutes for the answer since the server runs the
+  whole batch first (a gateway can cut it off sooner: 30s on Aviator cloud),
+  and exits non-zero when any item failed. A 5xx, timeout, or dropped
+  connection may have applied items; a 4xx or a failed session renewal didn't.
+
 - `/api/v1/verify/<n>/artifacts` — for `aviator artifacts`. `PUT` takes
   `{summary?, head_sha?, author: {role, model?, harness?, skills?},
   artifacts: [{category, title, diagram?, body?, references?:
@@ -307,8 +328,8 @@ so they need a user token or an `aviator login` session.
   has no rows to tell by.
 
 When changing a request/response shape, keep it in sync with the backend
-schemas (`src/api/verify.py`, `src/api/runbook.py`, `src/api/invariants.py` in
-the mergeit repo).
+schemas (`src/api/verify.py`, `src/api/runbook.py`, `src/api/invariants.py`,
+`src/api/verify_comments.py` in the mergeit repo).
 
 `aviator login` runs an RFC 8414 discovery and an
 authorization-code-with-PKCE-S256 flow against the Aviator OAuth server. The

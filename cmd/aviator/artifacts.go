@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"net/http"
 	"strings"
 
 	"emperror.dev/errors"
@@ -219,13 +218,7 @@ var artifactsSubmitCmd = &cobra.Command{
 // routes answers into one message saying so. A JSON not-found is a real
 // unknown session and passes through unchanged.
 func artifactsError(err error) error {
-	var ae *api.Error
-	if errors.As(err, &ae) && ae.Code == "" &&
-		(ae.Status == http.StatusNotFound || ae.Status == http.StatusMethodNotAllowed) {
-		return errors.Errorf("this Aviator backend doesn't support artifacts yet; %s %s returned %d",
-			ae.Method, ae.Path, ae.Status)
-	}
-	return err
+	return unsupportedError(err, "artifacts")
 }
 
 func init() {
