@@ -60,6 +60,7 @@ func init() {
 		scenariosCmd,
 		evidenceCmd,
 		invariantsCmd,
+		attentionCmd,
 		hooksCmd,
 		initCmd,
 		versionCmd,
