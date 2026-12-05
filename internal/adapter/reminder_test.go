@@ -104,9 +104,14 @@ func contextOf(t *testing.T, out string) (event, text string) {
 			HookEventName     string `json:"hookEventName"`
 			AdditionalContext string `json:"additionalContext"`
 		} `json:"hookSpecificOutput"`
+		// Cursor's response has no event name.
+		CursorContext string `json:"additional_context"`
 	}
 	if err := json.Unmarshal([]byte(out), &resp); err != nil {
 		t.Fatalf("parse %q: %v", out, err)
+	}
+	if resp.CursorContext != "" {
+		return "", resp.CursorContext
 	}
 	return resp.HookSpecificOutput.HookEventName, resp.HookSpecificOutput.AdditionalContext
 }
@@ -310,8 +315,12 @@ func TestSessionStartIsAgentSpecific(t *testing.T) {
 		}
 		texts[a.ID()] = text
 	}
-	if texts["claude"] == texts["codex"] {
-		t.Error("every agent got identical instructions, so --agent buys nothing")
+	distinct := map[string]bool{}
+	for _, text := range texts {
+		distinct[text] = true
+	}
+	if len(distinct) != len(All()) {
+		t.Error("two agents got identical instructions, so --agent buys nothing")
 	}
 }
 

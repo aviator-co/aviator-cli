@@ -21,6 +21,9 @@ type settingsAgent struct {
 	repoFile, localFile, userFile string
 	// install tells the agent how to get /verify-submit, which differs per agent.
 	install string
+	// cursorImports marks the agent whose hooks Cursor also runs, which then
+	// stay quiet where Cursor's own Aviator hooks would say the same thing.
+	cursorImports bool
 }
 
 var registry = []Adapter{
@@ -32,6 +35,7 @@ var registry = []Adapter{
 		userFile:  "settings.json",
 		install: "run `/plugin marketplace add aviator-co/agent-plugins` then " +
 			"`/plugin install aviator@aviator-plugins`.",
+		cursorImports: true,
 	},
 	settingsAgent{
 		id: "codex", name: "Codex",
@@ -40,9 +44,10 @@ var registry = []Adapter{
 		userFile: "hooks.json",
 		note: "run /hooks and trust it — Codex won't fire an untrusted hook. " +
 			"https://docs.aviator.co/verify/how-to-guides/set-up-agent-hooks#codex-needs-one-extra-step",
-		install: "install the verify-submit skill from " +
+		install: "install the verify-submit and decisions skills from " +
 			"https://github.com/aviator-co/agent-plugins into your Codex skills directory.",
 	},
+	cursorAgent{},
 }
 
 func (a settingsAgent) ID() string          { return a.id }
@@ -98,13 +103,26 @@ func (a settingsAgent) Uninstall(scope Scope, repoRoot string) (Change, error) {
 }
 
 func (a settingsAgent) EmitSessionStart(stdout io.Writer, signedIn bool) error {
+	if a.deferToCursor() {
+		return nil
+	}
 	return emitSessionStart(stdout, a.install, signedIn)
 }
 
 func (a settingsAgent) EmitPostToolUse(stdin io.Reader, stdout io.Writer) error {
+	if a.deferToCursor() {
+		return nil
+	}
 	return emitPostToolUse(stdin, stdout)
 }
 
 func (a settingsAgent) EmitPreToolUse(stdin io.Reader, stdout io.Writer) error {
+	if a.deferToCursor() {
+		return nil
+	}
 	return emitPreToolUse(stdin, stdout)
+}
+
+func (a settingsAgent) deferToCursor() bool {
+	return a.cursorImports && cursorHooksRunHere()
 }
