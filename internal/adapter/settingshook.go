@@ -121,45 +121,73 @@ func marshalNoHTML(v any) ([]byte, error) {
 	return bytes.TrimRight(buf.Bytes(), "\n"), nil
 }
 
+// hookLayout is how an agent's hook file holds our entries. Claude Code and
+// Codex nest command hooks in matcher groups; Cursor lists flat entries, each
+// with its own matcher, under a required "version": 1.
+type hookLayout struct {
+	agentID string
+	events  []hookEvent
+	flat    bool
+	// entry is what install appends for ev: a matcher group, or a flat entry.
+	entry   func(ev hookEvent) any
+	command func(ev hookEvent) string
+}
+
+func settingsLayout(agentID string) hookLayout {
+	return hookLayout{
+		agentID: agentID,
+		events:  hookEvents,
+		entry:   func(ev hookEvent) any { return desiredGroup(ev, agentID) },
+		command: func(ev hookEvent) string { return callbackCommand(agentID, ev.subcommand) },
+	}
+}
+
 type ourHook struct {
-	event      string
+	event string
+	// group is the entry's index under the event, and idx its index in that
+	// group's hooks, or -1 for a flat entry.
 	group, idx int
 	matcher    string
 	subcommand string
 	command    string
 }
 
-// installSettingsHook mends the entries of ours already in place, drops every
-// other entry of ours, and appends what is missing. Nothing outside our own
-// entries is added, changed, or removed, down to the byte.
 func installSettingsHook(path, agentID string) (Change, error) {
+	return settingsLayout(agentID).install(path)
+}
+
+func uninstallSettingsHook(path, agentID string) (Change, error) {
+	return settingsLayout(agentID).uninstall(path)
+}
+
+// install mends the entries of ours already in place, drops every other entry
+// of ours, and appends what is missing. Nothing outside our own entries is
+// added, changed, or removed, down to the byte.
+func (l hookLayout) install(path string) (Change, error) {
 	doc, events, err := readSettings(path)
 	if err != nil {
 		return ChangeNone, err
 	}
-	found, err := ourHooks(events, agentID)
+	found, err := l.ourHooks(events)
 	if err != nil {
 		return ChangeNone, err
 	}
 
 	claimed := make([]bool, len(found))
-	missing := make([]hookEvent, 0, len(hookEvents))
+	missing := make([]hookEvent, 0, len(l.events))
 	changed := false
-	for _, ev := range hookEvents {
-		i := claimFor(found, claimed, ev)
+	for _, ev := range l.events {
+		i := l.claimFor(found, claimed, ev)
 		if i < 0 {
 			missing = append(missing, ev)
 			continue
 		}
 		claimed[i] = true
-		desired := callbackCommand(agentID, ev.subcommand)
-		if found[i].command == desired {
-			continue
-		}
-		if err := setHookCommand(doc, found[i], desired); err != nil {
+		edited, err := l.mend(doc, found[i], ev)
+		if err != nil {
 			return ChangeNone, err
 		}
-		changed = true
+		changed = changed || edited
 	}
 
 	var stale []ourHook
@@ -169,14 +197,19 @@ func installSettingsHook(path, agentID string) (Change, error) {
 		}
 	}
 	if len(stale) > 0 {
-		if err := removeAll(doc, stale); err != nil {
+		if err := l.removeAll(doc, stale); err != nil {
 			return ChangeNone, err
 		}
 		changed = true
 	}
 
+	if l.flat && (changed || len(missing) > 0) && doc.Find("/version") == nil {
+		if err := insert(doc, pointer(), "version", 1); err != nil {
+			return ChangeNone, err
+		}
+	}
 	for _, ev := range missing {
-		if err := appendGroup(doc, ev, agentID); err != nil {
+		if err := l.appendEntry(doc, ev); err != nil {
 			return ChangeNone, err
 		}
 		changed = true
@@ -196,45 +229,89 @@ func installSettingsHook(path, agentID string) (Change, error) {
 	}
 }
 
-func uninstallSettingsHook(path, agentID string) (Change, error) {
+func (l hookLayout) uninstall(path string) (Change, error) {
 	doc, events, err := readSettings(path)
 	if err != nil {
 		return ChangeNone, err
 	}
-	found, err := ourHooks(events, agentID)
+	found, err := l.ourHooks(events)
 	if err != nil {
 		return ChangeNone, err
 	}
 	if len(found) == 0 {
 		return ChangeNone, nil
 	}
-	if err := removeAll(doc, found); err != nil {
+	if err := l.removeAll(doc, found); err != nil {
 		return ChangeNone, err
 	}
 	if err := prune(doc, found); err != nil {
 		return ChangeNone, err
 	}
+	// A file holding nothing but the version we wrote is ours to remove.
+	if obj, ok := doc.Value.(*hujson.Object); ok && l.flat && len(obj.Members) == 1 &&
+		doc.Find("/version") != nil {
+		if err := remove(doc, "/version"); err != nil {
+			return ChangeNone, err
+		}
+	}
 	return ChangeRemoved, writeSettings(path, doc)
 }
 
-// claimFor picks the entry already serving ev, so install leaves a hook in
-// whatever group the user filed it in. A hook under the wrong event or matcher
-// can never fire, so it goes unclaimed and install replaces it.
-func claimFor(found []ourHook, claimed []bool, ev hookEvent) int {
+// claimFor picks the entry already serving ev, so install leaves a hook where
+// the user filed it. In a matcher group the matcher is shared with the user's
+// own hooks, so a hook under the wrong one goes unclaimed and is replaced; a
+// flat entry's matcher is its own, and mend fixes it in place.
+func (l hookLayout) claimFor(found []ourHook, claimed []bool, ev hookEvent) int {
 	for i, h := range found {
 		if claimed[i] {
 			continue
 		}
-		if h.event == ev.name && h.matcher == ev.matcher && h.subcommand == ev.subcommand {
+		if h.event == ev.name && h.subcommand == ev.subcommand &&
+			(l.flat || h.matcher == ev.matcher) {
 			return i
 		}
 	}
 	return -1
 }
 
-// ourHooks walks the whole hooks section rather than hookEvents, so a hook left
-// behind by a version that installed somewhere we no longer do is still found.
-func ourHooks(events map[string]json.RawMessage, agentID string) ([]ourHook, error) {
+// mend sets a claimed entry's command, and a flat entry's matcher, to what ev
+// wants, reporting whether either changed. Other keys the user added stay.
+func (l hookLayout) mend(doc *hujson.Value, h ourHook, ev hookEvent) (bool, error) {
+	entry := l.entryPointer(h)
+	edited := false
+	if want := l.command(ev); h.command != want {
+		if err := patch(doc, patchOp{Op: "replace", Path: entry + "/command", Value: want}); err != nil {
+			return false, err
+		}
+		edited = true
+	}
+	if l.flat && h.matcher != ev.matcher {
+		op := patchOp{Op: "replace", Path: entry + "/matcher", Value: ev.matcher}
+		switch {
+		case ev.matcher == "":
+			op = patchOp{Op: "remove", Path: entry + "/matcher"}
+		case doc.Find(entry+"/matcher") == nil:
+			op.Op = "add"
+		}
+		if err := patch(doc, op); err != nil {
+			return false, err
+		}
+		edited = true
+	}
+	return edited, nil
+}
+
+func (l hookLayout) entryPointer(h ourHook) string {
+	if l.flat {
+		return pointer("hooks", h.event, strconv.Itoa(h.group))
+	}
+	return pointer("hooks", h.event, strconv.Itoa(h.group), "hooks", strconv.Itoa(h.idx))
+}
+
+// ourHooks walks the whole hooks section rather than the layout's events, so a
+// hook left behind by a version that installed somewhere we no longer do is
+// still found.
+func (l hookLayout) ourHooks(events map[string]json.RawMessage) ([]ourHook, error) {
 	names := make([]string, 0, len(events))
 	for name := range events {
 		names = append(names, name)
@@ -243,11 +320,11 @@ func ourHooks(events map[string]json.RawMessage, agentID string) ([]ourHook, err
 
 	var found []ourHook
 	for _, name := range names {
-		hooks, err := scanEvent(events, name, agentID)
+		hooks, err := l.scanEvent(events, name)
 		if err != nil {
 			// An event we write into has to be readable; an unreadable one we
 			// never touch holds nothing of ours anyway.
-			if !installsInto(name) {
+			if !l.installsInto(name) {
 				continue
 			}
 			return nil, err
@@ -257,13 +334,29 @@ func ourHooks(events map[string]json.RawMessage, agentID string) ([]ourHook, err
 	return found, nil
 }
 
-func scanEvent(events map[string]json.RawMessage, name, agentID string) ([]ourHook, error) {
+func (l hookLayout) scanEvent(events map[string]json.RawMessage, name string) ([]ourHook, error) {
 	groups, err := eventGroups(events, name)
 	if err != nil {
 		return nil, err
 	}
 	var found []ourHook
 	for gi, group := range groups {
+		if l.flat {
+			var e struct {
+				Command string `json:"command"`
+				Matcher string `json:"matcher"`
+			}
+			if err := json.Unmarshal(group, &e); err != nil {
+				return nil, errors.Wrap(err, "malformed hook entry")
+			}
+			if sub, ours := ourCommand(e.Command, l.agentID); ours {
+				found = append(found, ourHook{
+					event: name, group: gi, idx: -1,
+					matcher: e.Matcher, subcommand: sub, command: e.Command,
+				})
+			}
+			continue
+		}
 		hooks, err := groupHooks(group)
 		if err != nil {
 			return nil, err
@@ -273,7 +366,7 @@ func scanEvent(events map[string]json.RawMessage, name, agentID string) ([]ourHo
 			if err := json.Unmarshal(raw, &h); err != nil {
 				return nil, errors.Wrap(err, "malformed hook entry")
 			}
-			sub, ours := ourCommand(h.Command, agentID)
+			sub, ours := ourCommand(h.Command, l.agentID)
 			if !ours {
 				continue
 			}
@@ -286,8 +379,8 @@ func scanEvent(events map[string]json.RawMessage, name, agentID string) ([]ourHo
 	return found, nil
 }
 
-func installsInto(event string) bool {
-	for _, ev := range hookEvents {
+func (l hookLayout) installsInto(event string) bool {
+	for _, ev := range l.events {
 		if ev.name == event {
 			return true
 		}
@@ -295,25 +388,20 @@ func installsInto(event string) bool {
 	return false
 }
 
-func setHookCommand(doc *hujson.Value, h ourHook, command string) error {
-	path := pointer("hooks", h.event, strconv.Itoa(h.group), "hooks", strconv.Itoa(h.idx), "command")
-	return patch(doc, patchOp{Op: "replace", Path: path, Value: command})
-}
-
-func appendGroup(doc *hujson.Value, ev hookEvent, agentID string) error {
-	group := desiredGroup(ev, agentID)
+func (l hookLayout) appendEntry(doc *hujson.Value, ev hookEvent) error {
+	entry := l.entry(ev)
 	if doc.Find("/hooks") == nil {
-		return insert(doc, pointer(), "hooks", map[string][]matcherGroup{ev.name: {group}})
+		return insert(doc, pointer(), "hooks", map[string][]any{ev.name: {entry}})
 	}
 	if doc.Find(pointer("hooks", ev.name)) != nil {
-		return insert(doc, pointer("hooks", ev.name), "", group)
+		return insert(doc, pointer("hooks", ev.name), "", entry)
 	}
-	return insert(doc, pointer("hooks"), ev.name, []matcherGroup{group})
+	return insert(doc, pointer("hooks"), ev.name, []any{entry})
 }
 
 // removeAll works backwards through each event so the indices recorded for the
 // earlier entries survive the lists shrinking. A group goes once it empties.
-func removeAll(doc *hujson.Value, hooks []ourHook) error {
+func (l hookLayout) removeAll(doc *hujson.Value, hooks []ourHook) error {
 	sorted := slices.Clone(hooks)
 	sort.Slice(sorted, func(i, j int) bool {
 		a, b := sorted[i], sorted[j]
@@ -326,10 +414,13 @@ func removeAll(doc *hujson.Value, hooks []ourHook) error {
 		return a.idx > b.idx
 	})
 	for _, h := range sorted {
-		group := pointer("hooks", h.event, strconv.Itoa(h.group))
-		if err := remove(doc, group+"/hooks/"+strconv.Itoa(h.idx)); err != nil {
+		if err := remove(doc, l.entryPointer(h)); err != nil {
 			return err
 		}
+		if l.flat {
+			continue
+		}
+		group := pointer("hooks", h.event, strconv.Itoa(h.group))
 		if isEmpty(doc.Find(group + "/hooks")) {
 			if err := remove(doc, group); err != nil {
 				return err
