@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 	"io"
-	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -206,8 +205,7 @@ func parseID(noun, arg string) (int, error) {
 // other error passes through unchanged.
 func unsupportedError(err error, feature string) error {
 	var ae *api.Error
-	if errors.As(err, &ae) && ae.Code == "" &&
-		(ae.Status == http.StatusNotFound || ae.Status == http.StatusMethodNotAllowed) {
+	if api.IsMissingRoute(err) && errors.As(err, &ae) {
 		return errors.Errorf("this Aviator backend doesn't support %s yet; %s %s returned %d",
 			feature, ae.Method, ae.Path, ae.Status)
 	}

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"strings"
 
 	"emperror.dev/errors"
@@ -20,7 +21,7 @@ var specbitsFlags struct {
 
 var specbitsCmd = &cobra.Command{
 	Use:     "specbits",
-	Aliases: []string{"specbit", "artifacts", "artifact"},
+	Aliases: []string{"specbit"},
 	Short:   "Read and submit the specbits that describe how a session's change is built",
 	Long: "Specbits are the short tables, notes, and diagrams a session's review\n" +
 		"page shows in its Overview, so a reviewer can see how the change is\n" +
@@ -80,7 +81,7 @@ var specbitsShowCmd = &cobra.Command{
 	},
 }
 
-func fetchSpecbits(cmd *cobra.Command, arg string) (int, *api.ArtifactSet, error) {
+func fetchSpecbits(cmd *cobra.Command, arg string) (int, *api.SpecbitSet, error) {
 	runbookNumber, err := parseRunbookID(arg)
 	if err != nil {
 		return 0, nil, err
@@ -89,11 +90,11 @@ func fetchSpecbits(cmd *cobra.Command, arg string) (int, *api.ArtifactSet, error
 	if err != nil {
 		return 0, nil, err
 	}
-	resp, err := client.GetArtifacts(cmd.Context(), runbookNumber)
+	resp, err := client.GetSpecbits(cmd.Context(), runbookNumber)
 	if err != nil {
 		return 0, nil, specbitsError(err)
 	}
-	return runbookNumber, resp.ArtifactSet, nil
+	return runbookNumber, resp.SpecbitSet, nil
 }
 
 func noSpecbitsMessage(runbookNumber int) string {
@@ -103,12 +104,12 @@ func noSpecbitsMessage(runbookNumber int) string {
 // findSpecbit looks up the specbit whose id arg is, as a bare number or
 // the #<number> form list prints, and lists the ones there are when it isn't
 // one of them.
-func findSpecbit(runbookNumber int, set *api.ArtifactSet, arg string) (*api.Artifact, error) {
+func findSpecbit(runbookNumber int, set *api.SpecbitSet, arg string) (*api.Specbit, error) {
 	id, err := parseID("specbit", arg)
 	if err == nil {
-		for i := range set.Artifacts {
-			if set.Artifacts[i].ID == id {
-				return &set.Artifacts[i], nil
+		for i := range set.Specbits {
+			if set.Specbits[i].ID == id {
+				return &set.Specbits[i], nil
 			}
 		}
 	}
@@ -119,8 +120,8 @@ func findSpecbit(runbookNumber int, set *api.ArtifactSet, arg string) (*api.Arti
 		fmt.Fprintf(&b, "no specbit #%d", id)
 	}
 	fmt.Fprintf(&b, ". The specbits on %s are:", formatRunbookID(runbookNumber))
-	for i := range set.Artifacts {
-		fmt.Fprintf(&b, "\n  #%d  %s", set.Artifacts[i].ID, set.Artifacts[i].Title)
+	for i := range set.Specbits {
+		fmt.Fprintf(&b, "\n  #%d  %s", set.Specbits[i].ID, set.Specbits[i].Title)
 	}
 	return nil, errors.New(b.String())
 }
@@ -162,9 +163,9 @@ var specbitsSubmitCmd = &cobra.Command{
 		"Each specbit needs a category (at most 100 characters), a title (at\n" +
 		"most 200), and at least one of diagram and body. category, title, and\n" +
 		"summary are trimmed, and a blank diagram or body counts as none. Errors\n" +
-		"name an entry by its position in the list and its title. An older\n" +
-		"server may call an entry an artifact and the list artifacts, and a\n" +
-		"missing list shows up as a missing artifacts field.\n" +
+		"name an entry by its position in the list and its title, and call the\n" +
+		"list specbits. An older server may still call an entry an artifact and\n" +
+		"the list artifacts.\n" +
 		"\n" +
 		"  diagram     Mermaid source, up to 20000 characters. Nodes with the\n" +
 		"              classes :::new, :::changed, and :::removed are\n" +
@@ -202,7 +203,7 @@ var specbitsSubmitCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		body, err = specbitsToWire(body)
+		body, err = checkSpecbitsFile(body)
 		if err != nil {
 			return err
 		}
@@ -210,16 +211,16 @@ var specbitsSubmitCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		resp, err := client.SubmitArtifacts(cmd.Context(), runbookNumber, body)
+		resp, err := client.SubmitSpecbits(cmd.Context(), runbookNumber, body)
 		if err != nil {
 			return specbitsError(err)
 		}
 		if specbitsFlags.JSON {
-			return printJSON(newSpecbitSetResponseJSON(runbookNumber, resp.ArtifactSet))
+			return printJSON(newSpecbitSetResponseJSON(runbookNumber, resp.SpecbitSet))
 		}
 		count := 0
-		if resp.ArtifactSet != nil {
-			count = len(resp.ArtifactSet.Artifacts)
+		if resp.SpecbitSet != nil {
+			count = len(resp.SpecbitSet.Specbits)
 		}
 		fmt.Printf("%s %s: %s submitted\n", colors.Success("✓"),
 			formatRunbookID(runbookNumber), english.Plural(count, "specbit", ""))
@@ -227,11 +228,11 @@ var specbitsSubmitCmd = &cobra.Command{
 	},
 }
 
-// specbitsToWire renames a top-level specbits key in body to artifacts, the
-// name the server's API still uses. A body without one goes out as written.
-// Values keep their content but are re-encoded compactly, and top-level key
-// order can change; neither matters to the server.
-func specbitsToWire(body []byte) ([]byte, error) {
+// checkSpecbitsFile returns the file to send, as written apart from a leading
+// UTF-8 BOM, once it is a JSON object that doesn't hold both specbits and the
+// older artifacts key.
+func checkSpecbitsFile(body []byte) ([]byte, error) {
+	body = bytes.TrimPrefix(body, []byte("\xef\xbb\xbf"))
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(body, &fields); err != nil {
 		var syntax *json.SyntaxError
@@ -247,22 +248,12 @@ func specbitsToWire(body []byte) ([]byte, error) {
 	if fields == nil {
 		return nil, errors.New("the file isn't a JSON object")
 	}
-	list, ok := fields["specbits"]
-	if !ok {
-		return body, nil
-	}
-	if _, ok := fields["artifacts"]; ok {
+	_, hasSpecbits := fields["specbits"]
+	_, hasArtifacts := fields["artifacts"]
+	if hasSpecbits && hasArtifacts {
 		return nil, errors.New("the file has both specbits and artifacts; put every specbit under specbits")
 	}
-	delete(fields, "specbits")
-	fields["artifacts"] = list
-	var buf bytes.Buffer
-	enc := json.NewEncoder(&buf)
-	enc.SetEscapeHTML(false)
-	if err := enc.Encode(fields); err != nil {
-		return nil, errors.Wrap(err, "failed to encode the specbit set")
-	}
-	return buf.Bytes(), nil
+	return body, nil
 }
 
 // specbitsError rewrites the bare 404 or 405 a backend without the specbits
@@ -270,6 +261,47 @@ func specbitsToWire(body []byte) ([]byte, error) {
 // unknown session and passes through unchanged.
 func specbitsError(err error) error {
 	return unsupportedError(err, "specbits")
+}
+
+// resolveArtifactsCommand turns the old command names aviator artifacts and
+// aviator artifact into specbits before cobra sees them, so they run the same
+// code without showing up in help or completions, and notes the new name on
+// stderr. The name is also resolved after help and, without the note, as a
+// finished word after the shell completion commands. Root has only boolean
+// flags, so the first argument without a leading dash is the command.
+func resolveArtifactsCommand(args []string, stderr io.Writer) []string {
+	i := nextCommandArg(args, 0)
+	note := true
+	if i >= 0 {
+		switch args[i] {
+		case "help":
+			i = nextCommandArg(args, i+1)
+		case cobra.ShellCompRequestCmd, cobra.ShellCompNoDescRequestCmd:
+			i = nextCommandArg(args, i+1)
+			note = false
+			if i == len(args)-1 {
+				return args
+			}
+		}
+	}
+	if i < 0 || (args[i] != "artifacts" && args[i] != "artifact") {
+		return args
+	}
+	if note {
+		fmt.Fprintf(stderr, "%s\n", colors.Faint("aviator "+args[i]+" is now aviator specbits"))
+	}
+	resolved := append([]string{}, args...)
+	resolved[i] = "specbits"
+	return resolved
+}
+
+func nextCommandArg(args []string, from int) int {
+	for i := from; i < len(args); i++ {
+		if !strings.HasPrefix(args[i], "-") {
+			return i
+		}
+	}
+	return -1
 }
 
 func init() {

@@ -38,7 +38,7 @@ cmd/aviator/        # CLI entry point + commands (one file per command)
   comments.go       # `aviator comments <list|show>` (hidden) + commentsError
   comments_apply.go # `aviator comments apply` -> POST batch, per-item results
   comments_format.go  # text rendering + `--json` structs for the comments commands
-  specbits.go       # `aviator specbits <list|show|submit>` (aliases: specbit, artifacts, artifact)
+  specbits.go       # `aviator specbits <list|show|submit>` (alias: specbit)
   specbits_format.go   # text rendering + `--json` structs for the specbits commands
   specbits_guidance.go # `aviator specbits guidance` -> local, no network: guidance files for the branch's changes
   version.go        # `aviator version`
@@ -265,32 +265,44 @@ The CLI targets endpoints in the `mergeit` backend:
   and exits non-zero when any item failed. A 5xx, timeout, or dropped
   connection may have applied items; a 4xx or a failed session renewal didn't.
 
-- `/api/v1/verify/<n>/artifacts` — for `aviator specbits`. The product calls
-  these specbits; the wire API still says artifacts, because self-managed
-  backends lag. The CLI translates at its edge: `submit` renames a top-level
-  `specbits` key in the file to `artifacts` (a top-level rename through a
-  map: values keep their content but are re-encoded compactly, and
-  top-level key order can change; a
-  file without `specbits` goes out as written; a file with both keys, or
-  that isn't a JSON object, is refused locally), and
-  `--json` prints `specbit_set` / `specbits` / `specbit` where the server
-  says `artifact_set` / `artifacts`.
-  `internal/api` keeps the wire names. `PUT` takes
+- `/api/v1/verify/<n>/specbits` — for `aviator specbits`. `PUT` takes
   `{summary?, head_sha?, author: {role, model?, harness?, skills?},
-  artifacts: [{category, title, diagram?, body?, references?:
+  specbits: [{category, title, diagram?, body?, references?:
   [{type: "file", target}], pr_numbers?}]}` and replaces the session's
-  whole set (1 to 30 artifacts, each with a diagram, a body, or both);
+  whole set (1 to 30 specbits, each with a diagram, a body, or both);
   earlier sets stay with the runs that started with them. It needs a user
   credential, and a credential that may not write gets 403 `forbidden`.
   `GET` takes any token. Both need Verify on the account (403
-  `verify-not-enabled` otherwise) and answer `{artifact_set}` with
-  `author`, `created_at`, and an integer `id` on every artifact, null on
+  `verify-not-enabled` otherwise) and answer `{specbit_set}` with
+  `author`, `created_at`, and an integer `id` on every specbit, null on
   `GET` before the first submit. `summary` is optional (null when absent,
   at most 500 characters). In `--json`, a null `summary`, `head_sha`,
   `diagram`, `body`, or `pr_numbers` is left out. `aviator specbits
-  submit` sends its file as the body, `specbits` renamed, and the server's strict
-  models validate it, so an `id` in it is rejected. A backend without the
-  route answers a bare 404/405, reported as unsupported.
+  submit` sends its file as the body (minus a leading UTF-8 BOM) and the
+  server's strict models validate it, so an `id` in it is rejected. The
+  server takes the list under `specbits` or the older `artifacts`. A file
+  that isn't a JSON object, or has both keys, is refused locally.
+
+  Temporary, until self-managed backends all have `/specbits`: when it
+  answers a bare 404/405 (no JSON `error` code, `api.IsMissingRoute`),
+  `internal/api` retries at `/api/v1/verify/<n>/artifacts`, which takes the
+  list as `artifacts` (a body's `specbits` key is renamed to it) and answers `{artifact_set: {..., artifacts}}`. All of
+  it lives in `internal/api/verify_specbits_artifacts.go` plus the two
+  `IsMissingRoute` checks in `verify_specbits.go`. A backend with neither
+  route is reported as unsupported.
+
+  Temporary, until users have moved over, and removed together:
+  - The old command names `aviator artifacts` and `aviator artifact` still
+    run `aviator specbits` (also after `help`, and in shell completion),
+    with a note on stderr, but appear in no help or completion.
+    `resolveArtifactsCommand` in `specbits.go` rewrites them before cobra
+    parses the arguments.
+  - `submit --help` and README's "Describe how a change is built" each say
+    a file's list can still go under the older `artifacts` key, which the
+    server accepts. `checkSpecbitsFile` refuses a file with both keys,
+    since the `/artifacts` fallback would otherwise replace the file's
+    `artifacts` list with its `specbits` one; that check goes with the
+    fallback.
 
   `aviator specbits guidance` is the one specbits command with no endpoint:
   it reads guidance files from the local checkout and makes no network call.

@@ -1,8 +1,11 @@
 package main
 
 import (
+	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -16,8 +19,8 @@ import (
 	"github.com/spf13/cobra"
 )
 
-const artifactSetReply = `{"artifact_set":{"id":3,"summary":"Signed webhooks","head_sha":"abc",` +
-	`"author":{"role":"coding_agent","model":"claude-fable-5-1","harness":"claude-code","skills":null},"created_at":"2026-11-17T00:00:00+00:00","artifacts":[` +
+const specbitSetReply = `{"specbit_set":{"id":3,"summary":"Signed webhooks","head_sha":"abc",` +
+	`"author":{"role":"coding_agent","model":"claude-fable-5-1","harness":"claude-code","skills":null},"created_at":"2026-11-17T00:00:00+00:00","specbits":[` +
 	`{"id":31,"category":"Services","title":"Gate","diagram":"flowchart LR\n  a --> b",` +
 	`"body":null,"references":[{"type":"file","target":"a.py:40-48"}],"pr_numbers":[12]},` +
 	`{"id":32,"category":"Data model","title":"Model","diagram":null,` +
@@ -32,11 +35,11 @@ func writeSpecbitFile(t *testing.T, body string) string {
 	return path
 }
 
-func TestArtifactsSubmitSendsFile(t *testing.T) {
-	got := useTestServer(t, artifactSetReply)
-	body := `{"summary": "s", "author": {"role": "coding_agent"}, "artifacts": [{"title": "gate", "x": null}]}` + "\n"
+func TestSpecbitsSubmitSendsFile(t *testing.T) {
+	got := useTestServer(t, specbitSetReply)
+	body := `{"summary": "s", "author": {"role": "coding_agent"}, "specbits": [{"title": "gate", "x": null}]}` + "\n"
 	out := runCommand(t, specbitsSubmitCmd, "r/4", "--file", writeSpecbitFile(t, body))
-	if want := "PUT /api/v1/verify/4/artifacts " + body; len(*got) != 1 || (*got)[0] != want {
+	if want := "PUT /api/v1/verify/4/specbits " + body; len(*got) != 1 || (*got)[0] != want {
 		t.Errorf("requests =\n%s\nwant\n%s", strings.Join(*got, "\n"), want)
 	}
 	if !strings.Contains(out, "r/4: 2 specbits submitted") {
@@ -44,8 +47,8 @@ func TestArtifactsSubmitSendsFile(t *testing.T) {
 	}
 }
 
-func TestArtifactsSubmitJSON(t *testing.T) {
-	useTestServer(t, artifactSetReply)
+func TestSpecbitsSubmitJSON(t *testing.T) {
+	useTestServer(t, specbitSetReply)
 	specbitsFlags.JSON = true
 	t.Cleanup(func() { specbitsFlags.JSON = false })
 	out := runCommand(t, specbitsSubmitCmd, "r/4", "--file", writeSpecbitFile(t, "{}"))
@@ -74,10 +77,10 @@ func TestArtifactsSubmitJSON(t *testing.T) {
 	}
 }
 
-func TestArtifactsList(t *testing.T) {
-	got := useTestServer(t, artifactSetReply)
+func TestSpecbitsList(t *testing.T) {
+	got := useTestServer(t, specbitSetReply)
 	out := runCommand(t, specbitsListCmd, "r/4")
-	if want := "GET /api/v1/verify/4/artifacts "; (*got)[0] != want {
+	if want := "GET /api/v1/verify/4/specbits "; (*got)[0] != want {
 		t.Errorf("request = %q, want %q", (*got)[0], want)
 	}
 	for _, want := range []string{
@@ -93,8 +96,8 @@ func TestArtifactsList(t *testing.T) {
 	}
 }
 
-func TestArtifactsListNone(t *testing.T) {
-	useTestServer(t, `{"artifact_set":null}`)
+func TestSpecbitsListNone(t *testing.T) {
+	useTestServer(t, `{"specbit_set":null}`)
 	if out := runCommand(t, specbitsListCmd, "r/4"); !strings.HasPrefix(out, "No specbits on r/4 yet.") {
 		t.Errorf("output = %q", out)
 	}
@@ -106,8 +109,8 @@ func TestArtifactsListNone(t *testing.T) {
 	}
 }
 
-func TestArtifactsShow(t *testing.T) {
-	useTestServer(t, artifactSetReply)
+func TestSpecbitsShow(t *testing.T) {
+	useTestServer(t, specbitSetReply)
 	out := runCommand(t, specbitsShowCmd, "r/4", "31")
 	for _, want := range []string{
 		"#31 Gate\n  Services · PRs #12\n" +
@@ -147,10 +150,10 @@ func TestArtifactsShow(t *testing.T) {
 	}
 }
 
-// TestArtifactsShowJSONNullHeadSHA checks show --json leaves out a set's null
+// TestSpecbitsShowJSONNullHeadSHA checks show --json leaves out a set's null
 // head_sha, like list --json does.
-func TestArtifactsShowJSONNullHeadSHA(t *testing.T) {
-	useTestServer(t, strings.Replace(artifactSetReply, `"head_sha":"abc"`, `"head_sha":null`, 1))
+func TestSpecbitsShowJSONNullHeadSHA(t *testing.T) {
+	useTestServer(t, strings.Replace(specbitSetReply, `"head_sha":"abc"`, `"head_sha":null`, 1))
 	specbitsFlags.JSON = true
 	t.Cleanup(func() { specbitsFlags.JSON = false })
 	out := runCommand(t, specbitsShowCmd, "r/4", "31")
@@ -159,10 +162,10 @@ func TestArtifactsShowJSONNullHeadSHA(t *testing.T) {
 	}
 }
 
-// TestArtifactsShowUnknownID checks an id that isn't in the set, or isn't a
+// TestSpecbitsShowUnknownID checks an id that isn't in the set, or isn't a
 // number, fails with the ids and titles there are.
-func TestArtifactsShowUnknownID(t *testing.T) {
-	useTestServer(t, artifactSetReply)
+func TestSpecbitsShowUnknownID(t *testing.T) {
+	useTestServer(t, specbitSetReply)
 	cmd := specbitsShowCmd
 	cmd.SetContext(context.Background())
 	const known = ". The specbits on r/4 are:\n  #31  Gate\n  #32  Model"
@@ -178,9 +181,9 @@ func TestArtifactsShowUnknownID(t *testing.T) {
 	}
 }
 
-func TestArtifactsErrorUnsupported(t *testing.T) {
-	bare := &api.Error{Status: http.StatusNotFound, Method: http.MethodPut, Path: "/api/v1/verify/4/artifacts"}
-	want := "this Aviator backend doesn't support specbits yet; PUT /api/v1/verify/4/artifacts returned 404"
+func TestSpecbitsErrorUnsupported(t *testing.T) {
+	bare := &api.Error{Status: http.StatusNotFound, Method: http.MethodPut, Path: "/api/v1/verify/4/specbits"}
+	want := "this Aviator backend doesn't support specbits yet; PUT /api/v1/verify/4/specbits returned 404"
 	if err := specbitsError(bare); err == nil || err.Error() != want {
 		t.Errorf("bare 404: %v", err)
 	}
@@ -190,9 +193,9 @@ func TestArtifactsErrorUnsupported(t *testing.T) {
 	}
 }
 
-// TestArtifactsSubmitForbidden checks a 403 for a credential that may not
+// TestSpecbitsSubmitForbidden checks a 403 for a credential that may not
 // write reaches the user with the server's message.
-func TestArtifactsSubmitForbidden(t *testing.T) {
+func TestSpecbitsSubmitForbidden(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusForbidden)
@@ -215,11 +218,11 @@ func TestArtifactsSubmitForbidden(t *testing.T) {
 	}
 }
 
-// TestArtifactsJSONOmitsAbsentFields checks a field the server sent as null
+// TestSpecbitsJSONOmitsAbsentFields checks a field the server sent as null
 // is left out of --json, while references stays an array and fields with a
 // value stay in.
-func TestArtifactsJSONOmitsAbsentFields(t *testing.T) {
-	reply := strings.Replace(artifactSetReply, `"head_sha":"abc"`, `"head_sha":null`, 1)
+func TestSpecbitsJSONOmitsAbsentFields(t *testing.T) {
+	reply := strings.Replace(specbitSetReply, `"head_sha":"abc"`, `"head_sha":null`, 1)
 	useTestServer(t, strings.Replace(reply, `"summary":"Signed webhooks"`, `"summary":null`, 1))
 	specbitsFlags.JSON = true
 	t.Cleanup(func() { specbitsFlags.JSON = false })
@@ -240,12 +243,12 @@ func TestArtifactsJSONOmitsAbsentFields(t *testing.T) {
 	diagramOnly, textOnly := parsed.SpecbitSet.Specbits[0], parsed.SpecbitSet.Specbits[1]
 	for key, present := range map[string]bool{"diagram": true, "body": false, "pr_numbers": true} {
 		if _, ok := diagramOnly[key]; ok != present {
-			t.Errorf("diagram-only artifact has %s = %v, want %v:\n%s", key, ok, present, out)
+			t.Errorf("diagram-only specbit has %s = %v, want %v:\n%s", key, ok, present, out)
 		}
 	}
 	for key, present := range map[string]bool{"diagram": false, "body": true, "pr_numbers": false} {
 		if _, ok := textOnly[key]; ok != present {
-			t.Errorf("text-only artifact has %s = %v, want %v:\n%s", key, ok, present, out)
+			t.Errorf("text-only specbit has %s = %v, want %v:\n%s", key, ok, present, out)
 		}
 	}
 	if refs, ok := textOnly["references"].([]any); !ok || len(refs) != 0 {
@@ -253,9 +256,9 @@ func TestArtifactsJSONOmitsAbsentFields(t *testing.T) {
 	}
 }
 
-// TestArtifactsReadVerifyNotEnabled checks list and show fail with the
+// TestSpecbitsReadVerifyNotEnabled checks list and show fail with the
 // server's message when the account doesn't have Verify.
-func TestArtifactsReadVerifyNotEnabled(t *testing.T) {
+func TestSpecbitsReadVerifyNotEnabled(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusForbidden)
 		_, _ = w.Write([]byte(`{"error":"verify-not-enabled","message":"Verification is not enabled."}`))
@@ -280,8 +283,8 @@ func TestArtifactsReadVerifyNotEnabled(t *testing.T) {
 	}
 }
 
-func TestArtifactsListWithoutSummary(t *testing.T) {
-	useTestServer(t, strings.Replace(artifactSetReply, `"summary":"Signed webhooks"`, `"summary":null`, 1))
+func TestSpecbitsListWithoutSummary(t *testing.T) {
+	useTestServer(t, strings.Replace(specbitSetReply, `"summary":"Signed webhooks"`, `"summary":null`, 1))
 	out := runCommand(t, specbitsListCmd, "r/4")
 	if want := "r/4\n  submitted 2026-11-17T00:00:00+00:00 · "; !strings.HasPrefix(out, want) {
 		t.Errorf("list without a summary:\n%s", out)
@@ -291,8 +294,8 @@ func TestArtifactsListWithoutSummary(t *testing.T) {
 	}
 }
 
-func TestArtifactsListMultilineSummary(t *testing.T) {
-	useTestServer(t, strings.Replace(artifactSetReply, `"summary":"Signed webhooks"`,
+func TestSpecbitsListMultilineSummary(t *testing.T) {
+	useTestServer(t, strings.Replace(specbitSetReply, `"summary":"Signed webhooks"`,
 		`"summary":"Signed webhooks.\nThe queue never sees a bad one."`, 1))
 	out := runCommand(t, specbitsListCmd, "r/4")
 	if want := "r/4 Signed webhooks.\n  The queue never sees a bad one.\n  submitted "; !strings.HasPrefix(out, want) {
@@ -300,20 +303,39 @@ func TestArtifactsListMultilineSummary(t *testing.T) {
 	}
 }
 
-// TestSpecbitsSubmitRenamesSpecbitsKey checks a file that uses the specbits
-// key reaches the server as artifacts with its values intact.
-func TestSpecbitsSubmitRenamesSpecbitsKey(t *testing.T) {
-	got := useTestServer(t, artifactSetReply)
-	body := `{"summary": "s",` + "\n" + `  "specbits" : [{"title": "<gate>", "x": null}], "author": {"role": "coding_agent"}}` + "\n"
-	runCommand(t, specbitsSubmitCmd, "r/4", "--file", writeSpecbitFile(t, body))
-	const prefix = "PUT /api/v1/verify/4/artifacts "
-	if len(*got) != 1 || !strings.HasPrefix((*got)[0], prefix) {
-		t.Fatalf("requests = %q", *got)
-	}
-	sent := strings.TrimPrefix((*got)[0], prefix)
-	assertSameJSON(t, sent, `{"summary": "s", "artifacts": [{"title": "<gate>", "x": null}], "author": {"role": "coding_agent"}}`)
-	if !strings.Contains(sent, "<gate>") {
-		t.Errorf("HTML characters were escaped: %s", sent)
+// TestSpecbitsSubmitEitherKey checks a file goes out as written under either
+// list key, minus a leading BOM, and that the fallback to /artifacts sends the
+// list as artifacts whichever key the file used.
+func TestSpecbitsSubmitEitherKey(t *testing.T) {
+	const rest = `[{"title": "<gate>", "x": null}], "author": {"role": "coding_agent"}}` + "\n"
+	for _, tc := range []struct {
+		name, file, sent string
+		older            bool
+	}{
+		{name: "specbits", file: `{"summary": "s", "specbits": ` + rest},
+		{name: "artifacts", file: `{"summary": "s", "artifacts": ` + rest},
+		{name: "BOM", file: "\ufeff" + `{"summary": "s", "specbits": ` + rest, sent: `{"summary": "s", "specbits": ` + rest},
+		{name: "specbits on an older backend", older: true, file: `{"summary": "s", "specbits": ` + rest, sent: `{"summary": "s", "artifacts": ` + rest},
+		{name: "artifacts on an older backend", older: true, file: `{"summary": "s", "artifacts": ` + rest},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := useSpecbitsServer(t, tc.older)
+			runCommand(t, specbitsSubmitCmd, "r/4", "--file", writeSpecbitFile(t, tc.file))
+			last := (*got)[len(*got)-1]
+			if !strings.HasPrefix(last, "PUT ") {
+				t.Fatalf("requests = %q", *got)
+			}
+			sent := last[strings.Index(last, " {")+1:]
+			want := cmp.Or(tc.sent, tc.file)
+			if tc.older && tc.sent != "" {
+				assertSameJSON(t, sent, want)
+			} else if sent != want {
+				t.Errorf("sent %q\nwant %q", sent, want)
+			}
+			if !strings.Contains(sent, "<gate>") {
+				t.Errorf("HTML characters were escaped: %s", sent)
+			}
+		})
 	}
 }
 
@@ -331,15 +353,18 @@ func assertSameJSON(t *testing.T, got, want string) {
 	}
 }
 
-func TestSpecbitsToWire(t *testing.T) {
+func TestCheckSpecbitsFile(t *testing.T) {
 	for _, tc := range []struct {
 		name, in, want, err string
 		exact               bool
 	}{
-		{name: "old key only goes out as written", in: "{\"artifacts\": [ ],  \"specbit\": 1}\n", want: "{\"artifacts\": [ ],  \"specbit\": 1}\n", exact: true},
-		{name: "renamed", in: `{"specbits":[{"specbits":1}], "a": {"specbits": [1, "x"]}}`, want: `{"artifacts":[{"specbits":1}], "a": {"specbits": [1, "x"]}}`},
-		{name: "escaped key", in: `{"spec\u0062its": []}`, want: `{"artifacts": []}`},
+		{name: "specbits goes out as written", in: "{\"specbits\": [ ],  \"artifact\": 1}\n", want: "{\"specbits\": [ ],  \"artifact\": 1}\n", exact: true},
+		{name: "neither key goes out as written", in: "{\"summary\": \"s\"}", want: "{\"summary\": \"s\"}", exact: true},
+		{name: "artifacts goes out as written", in: "{\"artifacts\":[ ], \"a\": 1}", want: "{\"artifacts\":[ ], \"a\": 1}", exact: true},
+		{name: "BOM is dropped", in: "\ufeff{\"specbits\": []}\n", want: "{\"specbits\": []}\n", exact: true},
 		{name: "both keys", in: `{"artifacts": [], "specbits": []}`, err: "the file has both specbits and artifacts; put every specbit under specbits"},
+		{name: "both keys, one escaped", in: `{"artif\u0061cts": [], "specbits": []}`, err: "the file has both specbits and artifacts; put every specbit under specbits"},
+		{name: "BOM alone", in: "\ufeff", err: "the file isn't valid JSON: unexpected end of JSON input (at byte 0)"},
 		{name: "array", in: `[1]`, err: "the file isn't a JSON object"},
 		{name: "null", in: `null`, err: "the file isn't a JSON object"},
 		{name: "bare word", in: `specbits`, err: "the file isn't valid JSON: invalid character 's' looking for beginning of value (at byte 1)"},
@@ -349,7 +374,7 @@ func TestSpecbitsToWire(t *testing.T) {
 		{name: "data after the object", in: `{"specbits": []} {}`, err: "the file isn't valid JSON: invalid character '{' after top-level value (at byte 18)"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := specbitsToWire([]byte(tc.in))
+			got, err := checkSpecbitsFile([]byte(tc.in))
 			if tc.err != "" {
 				if err == nil || err.Error() != tc.err {
 					t.Errorf("err = %v, want %q", err, tc.err)
@@ -370,37 +395,243 @@ func TestSpecbitsToWire(t *testing.T) {
 	}
 }
 
+// useSpecbitsServer serves specbitSetReply at /specbits, or, for an older
+// backend, answers /specbits with a plain 404 and serves the same set under
+// the old names at /artifacts.
+func useSpecbitsServer(t *testing.T, older bool) *[]string {
+	t.Helper()
+	artifactSetReply := strings.NewReplacer(`"specbit_set"`, `"artifact_set"`, `"specbits"`, `"artifacts"`).
+		Replace(specbitSetReply)
+	var got []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		data, _ := io.ReadAll(r.Body)
+		got = append(got, r.Method+" "+r.URL.RequestURI()+" "+string(data))
+		switch {
+		case !older && strings.HasSuffix(r.URL.Path, "/specbits"):
+			_, _ = w.Write([]byte(specbitSetReply))
+		case older && strings.HasSuffix(r.URL.Path, "/artifacts"):
+			_, _ = w.Write([]byte(artifactSetReply))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte("Page not found"))
+		}
+	}))
+	t.Cleanup(srv.Close)
+	host, token := config.Av.Aviator.APIHost, config.Av.Aviator.APIToken
+	config.Av.Aviator.APIHost, config.Av.Aviator.APIToken = srv.URL, "test-token"
+	t.Cleanup(func() { config.Av.Aviator.APIHost, config.Av.Aviator.APIToken = host, token })
+	return &got
+}
+
 // TestSpecbitsRoundTrip checks the specbit_set list --json prints can be
-// submitted again once the ids are dropped.
+// submitted again once the ids are dropped, against a current backend and
+// against one that only has /artifacts.
 func TestSpecbitsRoundTrip(t *testing.T) {
-	got := useTestServer(t, artifactSetReply)
-	specbitsFlags.JSON = true
-	t.Cleanup(func() { specbitsFlags.JSON = false })
-	var listed struct {
-		SpecbitSet map[string]any `json:"specbit_set"`
+	for _, tc := range []struct {
+		name     string
+		older    bool
+		requests []string
+		listKey  string
+	}{
+		{"current", false, []string{"GET /api/v1/verify/4/specbits", "PUT /api/v1/verify/4/specbits"}, "specbits"},
+		{"older", true, []string{
+			"GET /api/v1/verify/4/specbits", "GET /api/v1/verify/4/artifacts",
+			"PUT /api/v1/verify/4/specbits", "PUT /api/v1/verify/4/artifacts",
+		}, "artifacts"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := useSpecbitsServer(t, tc.older)
+			specbitsFlags.JSON = true
+			t.Cleanup(func() { specbitsFlags.JSON = false })
+			var listed struct {
+				SpecbitSet map[string]any `json:"specbit_set"`
+			}
+			if err := json.Unmarshal([]byte(runCommand(t, specbitsListCmd, "r/4")), &listed); err != nil {
+				t.Fatal(err)
+			}
+			set := listed.SpecbitSet
+			delete(set, "id")
+			delete(set, "created_at")
+			for _, s := range set["specbits"].([]any) {
+				delete(s.(map[string]any), "id")
+			}
+			body, err := json.Marshal(set)
+			if err != nil {
+				t.Fatal(err)
+			}
+			specbitsFlags.JSON = false
+			out := runCommand(t, specbitsSubmitCmd, "r/4", "--file", writeSpecbitFile(t, string(body)))
+			if !strings.Contains(out, "r/4: 2 specbits submitted") {
+				t.Errorf("output = %q", out)
+			}
+
+			if len(*got) != len(tc.requests) {
+				t.Fatalf("requests = %q", *got)
+			}
+			for i, want := range tc.requests {
+				if !strings.HasPrefix((*got)[i], want+" ") {
+					t.Errorf("request %d = %q, want %q", i, (*got)[i], want)
+				}
+			}
+			last := (*got)[len(*got)-1]
+			var sent map[string]any
+			if err := json.Unmarshal([]byte(last[strings.Index(last, " {")+1:]), &sent); err != nil {
+				t.Fatal(err)
+			}
+			if list, ok := sent[tc.listKey].([]any); !ok || len(list) != 2 || len(sent) != 4 {
+				t.Errorf("sent %v, want the 2 specbits under %s", sent, tc.listKey)
+			}
+		})
 	}
-	if err := json.Unmarshal([]byte(runCommand(t, specbitsListCmd, "r/4")), &listed); err != nil {
-		t.Fatal(err)
+}
+
+// TestSpecbitsNoBackendSupport checks a backend with neither route is
+// reported as unsupported, naming the /artifacts request tried last.
+func TestSpecbitsNoBackendSupport(t *testing.T) {
+	useSpecbitsServer(t, true)
+	host := config.Av.Aviator.APIHost
+	srv := httptest.NewServer(http.NotFoundHandler())
+	t.Cleanup(srv.Close)
+	config.Av.Aviator.APIHost = srv.URL
+	t.Cleanup(func() { config.Av.Aviator.APIHost = host })
+
+	cmd := specbitsListCmd
+	cmd.SetContext(context.Background())
+	err := cmd.RunE(cmd, []string{"r/4"})
+	want := "this Aviator backend doesn't support specbits yet; GET /api/v1/verify/4/artifacts returned 404"
+	if err == nil || err.Error() != want {
+		t.Errorf("err = %v, want %q", err, want)
 	}
-	set := listed.SpecbitSet
-	delete(set, "id")
-	delete(set, "created_at")
-	for _, s := range set["specbits"].([]any) {
-		delete(s.(map[string]any), "id")
-	}
-	body, err := json.Marshal(set)
+}
+
+// executeRoot runs the root command with args the way main does, old names
+// resolved, and returns what it wrote to stdout and stderr.
+func executeRoot(t *testing.T, args ...string) (stdout, stderr string) {
+	t.Helper()
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("AVIATOR_API_HOST", config.Av.Aviator.APIHost)
+	t.Setenv("AVIATOR_API_TOKEN", "test-token")
+	saved := config.Av
+	t.Cleanup(func() { config.Av = saved })
+
+	var errBuf bytes.Buffer
+	rootCmd.SetArgs(resolveArtifactsCommand(args, &errBuf))
+	var outBuf bytes.Buffer
+	rootCmd.SetOut(&outBuf)
+	rootCmd.SetErr(&errBuf)
+	t.Cleanup(func() {
+		rootCmd.SetArgs(nil)
+		rootCmd.SetOut(nil)
+		rootCmd.SetErr(nil)
+		for _, c := range []*cobra.Command{rootCmd, specbitsCmd, specbitsListCmd} {
+			if f := c.Flags().Lookup("help"); f != nil {
+				_ = f.Value.Set("false")
+				f.Changed = false
+			}
+		}
+	})
+
+	osStdout := os.Stdout
+	r, w, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)
 	}
-	runCommand(t, specbitsSubmitCmd, "r/4", "--file", writeSpecbitFile(t, string(body)))
-	var sent map[string]any
-	if err := json.Unmarshal([]byte(strings.TrimPrefix((*got)[1], "PUT /api/v1/verify/4/artifacts ")), &sent); err != nil {
-		t.Fatal(err)
+	os.Stdout = w
+	runErr := rootCmd.Execute()
+	os.Stdout = osStdout
+	_ = w.Close()
+	printed, _ := io.ReadAll(r)
+	if runErr != nil {
+		t.Fatalf("%v: %v", args, runErr)
 	}
-	if _, ok := sent["specbits"]; ok {
-		t.Errorf("sent specbits: %v", sent)
+	return outBuf.String() + string(printed), errBuf.String()
+}
+
+// TestOldCommandNamesHidden checks aviator artifacts and aviator artifact
+// appear in no help, usage, or completion output.
+func TestOldCommandNamesHidden(t *testing.T) {
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"--help"}, "specbits    Read and submit"},
+		{[]string{"specbits", "--help"}, "Aliases:\n  specbits, specbit\n"},
+		{[]string{"__complete", ""}, "\nspecbits\t"},
+		{[]string{"__complete", "art"}, ":4\n"},
+		{[]string{"__complete", "specbits", ""}, "\nsubmit\t"},
+		{[]string{"__complete", "artifacts", ""}, "guidance\t"},
+		{[]string{"__complete", "artifacts", "li"}, "list\tList a session's current specbits\n:4\n"},
+		{[]string{"__completeNoDesc", "artifact", ""}, "guidance\nlist\nshow\nsubmit\n"},
+	} {
+		t.Run(strings.Join(tc.args, " "), func(t *testing.T) {
+			out, errOut := executeRoot(t, tc.args...)
+			if strings.Contains(strings.ToLower(out+errOut), "artifact") {
+				t.Errorf("mentions artifact:\n%s%s", out, errOut)
+			}
+			if !strings.Contains(out, tc.want) {
+				t.Errorf("lacks %q:\n%s", tc.want, out)
+			}
+		})
 	}
-	if sb, ok := sent["artifacts"].([]any); !ok || len(sb) != 2 {
-		t.Errorf("sent artifacts = %v", sent["artifacts"])
+	for _, cmd := range []*cobra.Command{rootCmd, specbitsCmd} {
+		if usage := strings.ToLower(cmd.UsageString()); strings.Contains(usage, "artifact") {
+			t.Errorf("%s usage mentions artifact:\n%s", cmd.Name(), usage)
+		}
+	}
+}
+
+// TestOldCommandNamesRunSpecbits checks aviator artifacts and aviator
+// artifact run the specbits commands, noting the new name on stderr only.
+func TestOldCommandNamesRunSpecbits(t *testing.T) {
+	for _, args := range [][]string{
+		{"artifacts", "list", "r/4"},
+		{"--debug", "artifact", "list", "r/4"},
+	} {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
+			got := useTestServer(t, specbitSetReply)
+			out, errOut := executeRoot(t, args...)
+			if len(*got) != 1 || (*got)[0] != "GET /api/v1/verify/4/specbits " {
+				t.Errorf("requests = %q", *got)
+			}
+			if !strings.Contains(out, "#31  Services    yes      no    1     Gate\n") || strings.Contains(out, "now aviator specbits") {
+				t.Errorf("stdout =\n%s", out)
+			}
+			if !strings.Contains(errOut, "is now aviator specbits") {
+				t.Errorf("stderr = %q", errOut)
+			}
+		})
+	}
+
+	t.Run("help artifacts submit", func(t *testing.T) {
+		out, errOut := executeRoot(t, "help", "artifacts", "submit")
+		if !strings.HasPrefix(out, "Replace a session's specbits with the set in a JSON file") ||
+			!strings.Contains(out, "aviator specbits submit <id> [flags]") {
+			t.Errorf("stdout =\n%s", out)
+		}
+		if errOut != "aviator artifacts is now aviator specbits\n" {
+			t.Errorf("stderr = %q", errOut)
+		}
+	})
+
+	var stderr bytes.Buffer
+	if cmd, rest, err := rootCmd.Find(resolveArtifactsCommand([]string{"artifacts", "list", "r/4"}, &stderr)); err != nil ||
+		cmd != specbitsListCmd || !reflect.DeepEqual(rest, []string{"r/4"}) {
+		t.Errorf("artifacts list resolves to %v %v %v", cmd.CommandPath(), rest, err)
+	}
+	for _, args := range [][]string{
+		{},
+		{"specbits", "artifacts"},
+		{"verify", "artifact"},
+		{"--help"},
+		{"help"},
+		{"help", "verify", "artifacts"},
+		{"__complete", "artifacts"},
+		{"__complete", "specbits", "artifacts", ""},
+	} {
+		stderr.Reset()
+		if got := resolveArtifactsCommand(args, &stderr); !reflect.DeepEqual(got, args) || stderr.Len() != 0 {
+			t.Errorf("%v resolved to %v, stderr %q", args, got, stderr.String())
+		}
 	}
 }
