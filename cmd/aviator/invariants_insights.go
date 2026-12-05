@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"net/http"
 	"strconv"
 	"strings"
 	"time"
@@ -333,8 +332,7 @@ func invalidSince(s string) error {
 // invariant and passes through unchanged.
 func analyticsError(err error) error {
 	var ae *api.Error
-	if errors.As(err, &ae) && ae.Code == "" &&
-		(ae.Status == http.StatusNotFound || ae.Status == http.StatusMethodNotAllowed) {
+	if api.IsMissingRoute(err) && errors.As(err, &ae) {
 		return errors.Errorf("this Aviator backend doesn't support invariant analytics yet; %s %s returned %d",
 			ae.Method, ae.Path, ae.Status)
 	}
