@@ -123,25 +123,32 @@ func readSkills(r io.Reader) (Skills, error) {
 	return skills, nil
 }
 
+// SkillsResult is what InstallSkills did. Kept lists skills left alone because
+// a directory of the same name in dir isn't one the CLI wrote.
+type SkillsResult struct {
+	Change    Change
+	Installed []string
+	Kept      []string
+}
+
 // InstallSkills writes each skill into dir, replacing an earlier copy of it.
-// A directory of the same name that isn't an Aviator skill is left alone and
-// reported in kept.
-func InstallSkills(dir string, skills Skills) (change Change, kept []string, err error) {
-	change = ChangeNone
+func InstallSkills(dir string, skills Skills) (SkillsResult, error) {
+	res := SkillsResult{Change: ChangeNone}
 	for _, name := range skills.Names() {
 		c, err := installSkill(filepath.Join(dir, name), skills[name])
 		if errors.Is(err, errNotOurs) {
-			kept = append(kept, name)
+			res.Kept = append(res.Kept, name)
 			continue
 		}
 		if err != nil {
-			return ChangeNone, nil, err
+			return SkillsResult{}, err
 		}
-		if c == ChangeUpdated || (c == ChangeAdded && change == ChangeNone) {
-			change = c
+		res.Installed = append(res.Installed, name)
+		if c == ChangeUpdated || (c == ChangeAdded && res.Change == ChangeNone) {
+			res.Change = c
 		}
 	}
-	return change, kept, nil
+	return res, nil
 }
 
 var errNotOurs = errors.Sentinel("not an Aviator skill")
@@ -156,7 +163,7 @@ func installSkill(target string, files map[string][]byte) (Change, error) {
 		return ChangeNone, err
 	case treesEqual(have, want):
 		return ChangeNone, nil
-	case !isAviatorSkill(have):
+	case !ownSkill(have, files):
 		return ChangeNone, errNotOurs
 	}
 
@@ -195,13 +202,38 @@ func installSkill(target string, files map[string][]byte) (Change, error) {
 	return change, nil
 }
 
-// isAviatorSkill accepts a copy the CLI wrote, or one copied by hand from
-// agent-plugins, which the docs told Codex and Cursor users to do before.
-func isAviatorSkill(tree map[string][]byte) bool {
-	if _, ok := tree[skillMarker]; ok {
+// ownSkill accepts a copy the CLI wrote, or one identical to the fetched
+// skill, so a user's own skill of the same name is never replaced.
+func ownSkill(have, files map[string][]byte) bool {
+	if _, ok := have[skillMarker]; ok {
 		return true
 	}
-	return bytes.Contains(bytes.ToLower(tree["SKILL.md"]), []byte("aviator"))
+	return treesEqual(have, files)
+}
+
+// OldSkillCopies lists the copies of verify-submit that earlier setup
+// instructions put in Codex's and Cursor's own skills directories, user-level
+// or in the repo, which now duplicate the one in userSkillsDir.
+func OldSkillCopies(repoRoot string) []string {
+	var dirs []string
+	if home, err := os.UserHomeDir(); err == nil {
+		codex := filepath.Join(home, ".codex")
+		if v := os.Getenv("CODEX_HOME"); v != "" {
+			codex = v
+		}
+		dirs = append(dirs, codex, filepath.Join(home, ".cursor"))
+	}
+	if repoRoot != "" {
+		dirs = append(dirs, filepath.Join(repoRoot, ".cursor"))
+	}
+	var found []string
+	for _, dir := range dirs {
+		p := filepath.Join(dir, "skills", "verify-submit")
+		if info, err := os.Stat(p); err == nil && info.IsDir() { //nolint:gosec // CODEX_HOME is the user's own setting
+			found = append(found, p)
+		}
+	}
+	return found
 }
 
 // UninstallSkills removes the skills the CLI wrote into dir.

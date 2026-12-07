@@ -107,7 +107,9 @@ var hooksInstallCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		installSkills(cmd.Context(), agents, scope)
+		if _, err := installSkills(cmd.Context(), agents, scope, root); err != nil {
+			fmt.Printf("%s Skipped installing the skills: %v\n", colors.Warning("!"), err)
+		}
 		printScopeNote(scope, written, agents)
 		return nil
 	},

@@ -69,8 +69,8 @@ func (a cursorAgent) Uninstall(scope Scope, repoRoot string) (Change, error) {
 	return uninstallCursorHook(a.HookFile(scope, repoRoot))
 }
 
-const cursorInstall = "run `aviator init --scope self --agents=cursor`, which installs " +
-	"the verify-submit and decisions skills into ~/.agents/skills."
+const cursorInstall = "run `aviator init --skills-only`, which installs " +
+	"Aviator's skills, verify-submit among them, into ~/.agents/skills, where Cursor reads them."
 
 func (cursorAgent) EmitSessionStart(stdout io.Writer, signedIn bool) error {
 	text := sessionText(cursorInstall)

@@ -80,16 +80,16 @@ func TestInstallSkillsAddsUpdatesAndIsIdempotent(t *testing.T) {
 	dir := t.TempDir()
 	skills := Skills{"verify-submit": {"SKILL.md": []byte("v1"), "references/a.md": []byte("a")}}
 
-	if c, _, err := InstallSkills(dir, skills); err != nil || c != ChangeAdded {
-		t.Fatalf("first install = %v, %v; want added", c, err)
+	if res, err := InstallSkills(dir, skills); err != nil || res.Change != ChangeAdded {
+		t.Fatalf("first install = %+v, %v; want added", res, err)
 	}
-	if c, _, err := InstallSkills(dir, skills); err != nil || c != ChangeNone {
-		t.Fatalf("second install = %v, %v; want none", c, err)
+	if res, err := InstallSkills(dir, skills); err != nil || res.Change != ChangeNone {
+		t.Fatalf("second install = %+v, %v; want none", res, err)
 	}
 
 	skills["verify-submit"] = map[string][]byte{"SKILL.md": []byte("v2")}
-	if c, _, err := InstallSkills(dir, skills); err != nil || c != ChangeUpdated {
-		t.Fatalf("update = %v, %v; want updated", c, err)
+	if res, err := InstallSkills(dir, skills); err != nil || res.Change != ChangeUpdated {
+		t.Fatalf("update = %+v, %v; want updated", res, err)
 	}
 	got, err := os.ReadFile(filepath.Join(dir, "verify-submit", "SKILL.md"))
 	if err != nil || string(got) != "v2" {
@@ -111,38 +111,55 @@ func TestInstallSkillsKeepsAnotherSkillOfTheSameName(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	skills := Skills{"decisions": {"SKILL.md": []byte("Aviator decisions")}}
-	_, kept, err := InstallSkills(dir, skills)
+	skills := Skills{
+		"decisions":     {"SKILL.md": []byte("Aviator decisions")},
+		"verify-submit": {"SKILL.md": []byte("submit")},
+	}
+	res, err := InstallSkills(dir, skills)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(kept) != 1 || kept[0] != "decisions" {
-		t.Errorf("kept = %v, want [decisions]", kept)
+	if len(res.Kept) != 1 || res.Kept[0] != "decisions" {
+		t.Errorf("kept = %v, want [decisions]", res.Kept)
+	}
+	if len(res.Installed) != 1 || res.Installed[0] != "verify-submit" {
+		t.Errorf("installed = %v, want [verify-submit]", res.Installed)
 	}
 	if got, _ := os.ReadFile(mine); string(got) != "my own decisions skill" {
 		t.Errorf("SKILL.md = %q, want it untouched", got)
 	}
 }
 
-func TestInstallSkillsReplacesAHandCopiedAviatorSkill(t *testing.T) {
-	dir := t.TempDir()
-	old := filepath.Join(dir, "verify-submit", "SKILL.md")
-	if err := os.MkdirAll(filepath.Dir(old), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(old, []byte("Submit to Aviator (old copy)"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-
-	c, kept, err := InstallSkills(dir, Skills{"verify-submit": {"SKILL.md": []byte("new")}})
-	if err != nil || c != ChangeUpdated || len(kept) != 0 {
-		t.Fatalf("install = %v, %v, %v; want updated", c, kept, err)
+// A copy that mentions Aviator but differs from the fetched one may carry the
+// user's edits, so only an identical unmarked copy is adopted.
+func TestInstallSkillsAdoptsOnlyAnIdenticalUnmarkedCopy(t *testing.T) {
+	for _, tc := range []struct {
+		existing string
+		want     Change
+		kept     int
+	}{
+		{existing: "Submit to Aviator, edited", want: ChangeNone, kept: 1},
+		{existing: "Submit to Aviator", want: ChangeUpdated, kept: 0},
+	} {
+		dir := t.TempDir()
+		p := filepath.Join(dir, "verify-submit", "SKILL.md")
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(tc.existing), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		res, err := InstallSkills(dir, Skills{"verify-submit": {"SKILL.md": []byte("Submit to Aviator")}})
+		if err != nil || res.Change != tc.want || len(res.Kept) != tc.kept {
+			t.Errorf("existing %q: install = %+v, %v; want %v with %d kept",
+				tc.existing, res, err, tc.want, tc.kept)
+		}
 	}
 }
 
 func TestUninstallSkillsRemovesOnlyOurs(t *testing.T) {
 	dir := t.TempDir()
-	if _, _, err := InstallSkills(dir, Skills{"verify-submit": {"SKILL.md": []byte("x")}}); err != nil {
+	if _, err := InstallSkills(dir, Skills{"verify-submit": {"SKILL.md": []byte("x")}}); err != nil {
 		t.Fatal(err)
 	}
 	other := filepath.Join(dir, "something-else", "SKILL.md")

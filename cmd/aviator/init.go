@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"charm.land/huh/v2"
@@ -17,8 +18,8 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// pluginRepo is where /verify-submit comes from. init never checks whether it's
-// installed; it just says where to get it.
+// pluginRepo is where /verify-submit comes from for agents init can't install
+// it for, such as Claude Code, which takes it as a plugin.
 const pluginRepo = "https://github.com/aviator-co/agent-plugins"
 
 const setupBranch = "aviator-setup"
@@ -27,9 +28,10 @@ var errNotInRepo = errors.Sentinel(
 	"`aviator init` sets up a git repository, so run it from inside one")
 
 var initFlags struct {
-	Scope  string
-	Agents string
-	Yes    bool
+	Scope      string
+	Agents     string
+	Yes        bool
+	SkillsOnly bool
 }
 
 var initCmd = &cobra.Command{
@@ -48,6 +50,9 @@ var initCmd = &cobra.Command{
 }
 
 func runInit(cmd *cobra.Command, _ []string) error {
+	if initFlags.SkillsOnly {
+		return runInstallSkillsOnly(cmd.Context())
+	}
 	scope, err := parseScope(initFlags.Scope)
 	if err != nil {
 		return err
@@ -76,7 +81,11 @@ func runInit(cmd *cobra.Command, _ []string) error {
 		return err
 	}
 
-	skilled := installSkills(cmd.Context(), agents, scope)
+	skilled, err := installSkills(cmd.Context(), agents, scope, root)
+	if err != nil {
+		// The hooks work without the skills, so this only warns.
+		fmt.Printf("%s Skipped installing the skills: %v\n", colors.Warning("!"), err)
+	}
 
 	if scope == adapter.ScopeTeam {
 		printCommitSteps(written, agents)
@@ -90,11 +99,32 @@ func runInit(cmd *cobra.Command, _ []string) error {
 	return nil
 }
 
+// runInstallSkillsOnly is what the session-start hint tells an agent to run,
+// so it writes no hooks, asks nothing, and fails when /verify-submit didn't
+// install, unlike a full init.
+func runInstallSkillsOnly(ctx context.Context) error {
+	agents := adapter.All()
+	if initFlags.Agents != "" {
+		var err error
+		if agents, err = agentsFromFlag(initFlags.Agents); err != nil {
+			return err
+		}
+	}
+	root, _ := git.RepoRoot(ctx)
+	done, err := installSkills(ctx, agents, adapter.ScopeSelf, root)
+	if err != nil {
+		return err
+	}
+	if len(done) == 0 {
+		return errors.New("verify-submit wasn't installed")
+	}
+	return nil
+}
+
 // installSkills installs /verify-submit for the agents that read skills from a
 // directory, and returns the ones that have it now. At team scope it skips
 // agents not on this machine, since the skills go in the user's own config.
-// A failed download only warns, since the hooks work without it.
-func installSkills(ctx context.Context, agents []adapter.Adapter, scope adapter.Scope) []adapter.Adapter {
+func installSkills(ctx context.Context, agents []adapter.Adapter, scope adapter.Scope, root string) ([]adapter.Adapter, error) {
 	byDir := map[string][]adapter.Adapter{}
 	var dirs []string
 	for _, a := range agents {
@@ -109,35 +139,45 @@ func installSkills(ctx context.Context, agents []adapter.Adapter, scope adapter.
 		byDir[dir] = append(byDir[dir], a)
 	}
 	if len(dirs) == 0 {
-		return nil
+		return nil, nil
 	}
 	skills, err := adapter.FetchSkills(ctx)
 	if err != nil {
-		fmt.Printf("%s Skipped installing the skills: %v\n", colors.Warning("!"), err)
-		return nil
+		return nil, err
 	}
 	var done []adapter.Adapter
+	var failed error
 	for _, dir := range dirs {
 		names := make([]string, 0, len(byDir[dir]))
 		for _, a := range byDir[dir] {
 			names = append(names, a.DisplayName())
 		}
 		label := strings.Join(names, " and ")
-		change, kept, err := adapter.InstallSkills(dir, skills)
+		res, err := adapter.InstallSkills(dir, skills)
 		if err != nil {
-			fmt.Printf("%s Skipped installing the %s skills: %v\n", colors.Warning("!"), label, err)
+			failed = errors.Wrapf(err, "installing the %s skills", label)
 			continue
 		}
-		fmt.Printf("%s %s skills — %s (%s)%s\n", colors.Success("✓"), label,
-			displayPath("", dir), strings.Join(skills.Names(), ", "), changeNote(change))
-		if len(kept) > 0 {
-			fmt.Printf("  %s kept your own %s, which isn't from Aviator\n",
-				colors.Faint("·"), strings.Join(kept, ", "))
-			continue
+		if len(res.Installed) > 0 {
+			fmt.Printf("%s %s skills — %s (%s)%s\n", colors.Success("✓"), label,
+				displayPath("", dir), strings.Join(res.Installed, ", "), changeNote(res.Change))
 		}
-		done = append(done, byDir[dir]...)
+		if len(res.Kept) > 0 {
+			fmt.Printf("%s Kept your own %s in %s, which the CLI didn't write. Remove it and "+
+				"re-run to get Aviator's.\n", colors.Warning("!"), strings.Join(res.Kept, ", "),
+				displayPath("", dir))
+		}
+		if slices.Contains(res.Installed, "verify-submit") {
+			done = append(done, byDir[dir]...)
+		}
 	}
-	return done
+	if len(done) > 0 {
+		for _, old := range adapter.OldSkillCopies(root) {
+			fmt.Printf("  %s %s is an older copy of verify-submit; remove it so the agent "+
+				"loads the one above.\n", colors.Faint("·"), displayPath(root, old))
+		}
+	}
+	return done, failed
 }
 
 // installAgents writes each agent's hook and reports the files it changed.
@@ -380,4 +420,6 @@ func init() {
 	initCmd.Flags().StringVar(&initFlags.Agents, "agents", "",
 		"comma-separated agent ids (default: all supported for team, detected otherwise)")
 	initCmd.Flags().BoolVar(&initFlags.Yes, "yes", false, "skip prompts")
+	initCmd.Flags().BoolVar(&initFlags.SkillsOnly, "skills-only", false,
+		"only install the Aviator skills, verify-submit among them, for Codex and Cursor; write no hooks")
 }

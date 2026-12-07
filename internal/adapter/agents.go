@@ -46,8 +46,8 @@ var registry = []Adapter{
 		userFile: "hooks.json",
 		note: "run /hooks and trust it — Codex won't fire an untrusted hook. " +
 			"https://docs.aviator.co/verify/how-to-guides/set-up-agent-hooks#codex-needs-one-extra-step",
-		install: "run `aviator init --scope self --agents=codex`, which installs " +
-			"the verify-submit and decisions skills into ~/.agents/skills.",
+		install: "run `aviator init --skills-only`, which installs " +
+			"Aviator's skills, verify-submit among them, into ~/.agents/skills, where Codex reads them.",
 		skills: true,
 	},
 	cursorAgent{},
