@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 
 	"emperror.dev/errors"
 	"github.com/aviator-co/aviator-cli/internal/adapter"
@@ -106,6 +107,7 @@ var hooksInstallCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
+		installSkills(cmd.Context(), agents, scope)
 		printScopeNote(scope, written, agents)
 		return nil
 	},
@@ -142,11 +144,42 @@ var hooksUninstallCmd = &cobra.Command{
 				}
 			}
 		}
+		if slices.Contains(scopes, adapter.ScopeSelf) {
+			n, err := uninstallSkills()
+			if err != nil {
+				return err
+			}
+			removed += n
+		}
 		if removed == 0 {
 			fmt.Println("No Aviator hooks to remove.")
 		}
 		return nil
 	},
+}
+
+// uninstallSkills removes the skills init installed, which live in the user's
+// own config like self-scope hooks.
+func uninstallSkills() (int, error) {
+	removed := 0
+	seen := map[string]bool{}
+	for _, a := range adapter.All() {
+		sa, ok := a.(adapter.SkillsAgent)
+		if !ok || sa.SkillsDir() == "" || seen[sa.SkillsDir()] {
+			continue
+		}
+		dir := sa.SkillsDir()
+		seen[dir] = true
+		change, err := adapter.UninstallSkills(dir)
+		if err != nil {
+			return removed, err
+		}
+		if change == adapter.ChangeRemoved {
+			removed++
+			fmt.Printf("%s Aviator skills removed from %s\n", colors.Success("✓"), displayPath("", dir))
+		}
+	}
+	return removed, nil
 }
 
 // scopesToClear defaults to every scope, since self scope lives outside the

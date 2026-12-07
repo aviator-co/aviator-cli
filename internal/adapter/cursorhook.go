@@ -30,6 +30,7 @@ const cursorID = "cursor"
 func (cursorAgent) ID() string          { return cursorID }
 func (cursorAgent) DisplayName() string { return "Cursor" }
 func (cursorAgent) SetupNote() string   { return "" }
+func (cursorAgent) SkillsDir() string   { return userSkillsDir() }
 
 func (cursorAgent) Detect() bool {
 	info, err := os.Stat(cursorUserDir())
@@ -68,9 +69,8 @@ func (a cursorAgent) Uninstall(scope Scope, repoRoot string) (Change, error) {
 	return uninstallCursorHook(a.HookFile(scope, repoRoot))
 }
 
-const cursorInstall = "install the aviator plugin from the aviator-co/agent-plugins " +
-	"marketplace in Cursor's plugin settings, or copy its verify-submit and decisions " +
-	"skills from https://github.com/aviator-co/agent-plugins into .cursor/skills/."
+const cursorInstall = "run `aviator init --scope self --agents=cursor`, which installs " +
+	"the verify-submit and decisions skills into ~/.agents/skills."
 
 func (cursorAgent) EmitSessionStart(stdout io.Writer, signedIn bool) error {
 	text := sessionText(cursorInstall)

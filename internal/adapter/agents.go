@@ -21,6 +21,8 @@ type settingsAgent struct {
 	repoFile, localFile, userFile string
 	// install tells the agent how to get /verify-submit, which differs per agent.
 	install string
+	// skills marks an agent that reads skills from userSkillsDir.
+	skills bool
 	// cursorImports marks the agent whose hooks Cursor also runs, which then
 	// stay quiet where Cursor's own Aviator hooks would say the same thing.
 	cursorImports bool
@@ -44,8 +46,9 @@ var registry = []Adapter{
 		userFile: "hooks.json",
 		note: "run /hooks and trust it — Codex won't fire an untrusted hook. " +
 			"https://docs.aviator.co/verify/how-to-guides/set-up-agent-hooks#codex-needs-one-extra-step",
-		install: "install the verify-submit and decisions skills from " +
-			"https://github.com/aviator-co/agent-plugins into your Codex skills directory.",
+		install: "run `aviator init --scope self --agents=codex`, which installs " +
+			"the verify-submit and decisions skills into ~/.agents/skills.",
+		skills: true,
 	},
 	cursorAgent{},
 }
@@ -53,6 +56,13 @@ var registry = []Adapter{
 func (a settingsAgent) ID() string          { return a.id }
 func (a settingsAgent) DisplayName() string { return a.name }
 func (a settingsAgent) SetupNote() string   { return a.note }
+
+func (a settingsAgent) SkillsDir() string {
+	if !a.skills {
+		return ""
+	}
+	return userSkillsDir()
+}
 
 func (a settingsAgent) Detect() bool {
 	dir := a.configDir()

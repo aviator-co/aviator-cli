@@ -76,14 +76,68 @@ func runInit(cmd *cobra.Command, _ []string) error {
 		return err
 	}
 
+	skilled := installSkills(cmd.Context(), agents, scope)
+
 	if scope == adapter.ScopeTeam {
 		printCommitSteps(written, agents)
 	} else {
 		printScopeNote(scope, written, agents)
 	}
-	printPluginNote()
+	if len(skilled) < len(agents) {
+		printPluginNote()
+	}
 	printAuthNote()
 	return nil
+}
+
+// installSkills installs /verify-submit for the agents that read skills from a
+// directory, and returns the ones that have it now. At team scope it skips
+// agents not on this machine, since the skills go in the user's own config.
+// A failed download only warns, since the hooks work without it.
+func installSkills(ctx context.Context, agents []adapter.Adapter, scope adapter.Scope) []adapter.Adapter {
+	byDir := map[string][]adapter.Adapter{}
+	var dirs []string
+	for _, a := range agents {
+		sa, ok := a.(adapter.SkillsAgent)
+		if !ok || sa.SkillsDir() == "" || (scope == adapter.ScopeTeam && !a.Detect()) {
+			continue
+		}
+		dir := sa.SkillsDir()
+		if byDir[dir] == nil {
+			dirs = append(dirs, dir)
+		}
+		byDir[dir] = append(byDir[dir], a)
+	}
+	if len(dirs) == 0 {
+		return nil
+	}
+	skills, err := adapter.FetchSkills(ctx)
+	if err != nil {
+		fmt.Printf("%s Skipped installing the skills: %v\n", colors.Warning("!"), err)
+		return nil
+	}
+	var done []adapter.Adapter
+	for _, dir := range dirs {
+		names := make([]string, 0, len(byDir[dir]))
+		for _, a := range byDir[dir] {
+			names = append(names, a.DisplayName())
+		}
+		label := strings.Join(names, " and ")
+		change, kept, err := adapter.InstallSkills(dir, skills)
+		if err != nil {
+			fmt.Printf("%s Skipped installing the %s skills: %v\n", colors.Warning("!"), label, err)
+			continue
+		}
+		fmt.Printf("%s %s skills — %s (%s)%s\n", colors.Success("✓"), label,
+			displayPath("", dir), strings.Join(skills.Names(), ", "), changeNote(change))
+		if len(kept) > 0 {
+			fmt.Printf("  %s kept your own %s, which isn't from Aviator\n",
+				colors.Faint("·"), strings.Join(kept, ", "))
+			continue
+		}
+		done = append(done, byDir[dir]...)
+	}
+	return done
 }
 
 // installAgents writes each agent's hook and reports the files it changed.
