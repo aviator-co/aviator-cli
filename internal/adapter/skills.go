@@ -236,6 +236,20 @@ func OldSkillCopies(repoRoot string) []string {
 	return found
 }
 
+// HasInstalledSkills reports whether dir holds a skill the CLI wrote.
+func HasInstalledSkills(dir string) bool {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return false
+	}
+	for _, e := range entries {
+		if _, err := os.Stat(filepath.Join(dir, e.Name(), skillMarker)); err == nil {
+			return true
+		}
+	}
+	return false
+}
+
 // UninstallSkills removes the skills the CLI wrote into dir.
 func UninstallSkills(dir string) (Change, error) {
 	entries, err := os.ReadDir(dir)

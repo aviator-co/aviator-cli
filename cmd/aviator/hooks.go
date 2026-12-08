@@ -42,6 +42,7 @@ var hooksSessionStartCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
+		refreshSkillsInBackground(cmd.Context(), a)
 		return a.EmitSessionStart(cmd.OutOrStdout(), api.HasCredentials())
 	},
 }
