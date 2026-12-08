@@ -54,9 +54,10 @@ var verifyCmd = &cobra.Command{
 		"work lives on so a PR opened from that branch is verified against these\n" +
 		"criteria.\n" +
 		"\n" +
-		"One review tracks exactly one PR. Stacked or multi-PR work needs\n" +
-		"one submission per PR, each with its own --working-branch, intent, and\n" +
-		"acceptance criteria. A single submission cannot cover a stack.\n" +
+		"Each submission starts a review from one PR's branch. A single\n" +
+		"submission cannot cover a stack: each of its PRs gets its own submission,\n" +
+		"with its own --working-branch, intent, and acceptance criteria, or joins\n" +
+		"an existing review with `aviator verify add` where Stacked Verify is on.\n" +
 		"\n" +
 		"--scenario-guidance is a note on how to verify the change (say, which\n" +
 		"seeded user to log in as). It is read until the session's first\n" +

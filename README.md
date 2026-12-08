@@ -118,8 +118,10 @@ included, keep using it until it's changed again.
 seeded user to log in as). It's read when the session's first scenarios are
 written, normally on its first run, and can't be changed or read back after.
 
-One review tracks exactly one PR. Stacked or multi-PR work needs one
-submission per PR, each with its own `--working-branch`, intent, and criteria.
+Each submission starts a review from one PR's branch, and a single submission
+can't cover a stack. Each of a stack's PRs gets its own submission, with its
+own `--working-branch`, intent, and criteria, or joins an existing review with
+`aviator verify add` where Stacked Verify is on.
 To update the intent or criteria on a session that already exists, use `aviator edit`
 rather than submitting the branch again. `aviator sessions` says whether a
 branch already has one.
