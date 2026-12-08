@@ -97,9 +97,8 @@ const failedCLIText = "This repository uses Aviator Verify, but the aviator CLI 
 func sessionText(howToInstall string) string {
 	return "This repository uses Aviator Verify. Run /verify-submit before opening a PR, and " +
 		"include it in any plan that ends in a pull request. " +
-		"One review tracks exactly one PR: every PR gets its own " +
-		"submission with its own intent and acceptance criteria, so a stack of 3 PRs means 3 " +
-		"submissions, not one covering the stack. " +
+		"For stacked or multi-PR work, /verify-submit decides which PRs share a review and " +
+		"asks the user; never submit one branch to cover a whole stack. " +
 		"If /verify-submit isn't available: " + howToInstall
 }
 

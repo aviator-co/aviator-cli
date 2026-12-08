@@ -171,15 +171,16 @@ func TestSessionStartPutsVerifyInThePlan(t *testing.T) {
 	}
 }
 
-// Agents kept submitting one session for a whole stack, which the backend
-// refuses, so the standing instruction has to spell out the one-per-PR rule.
-func TestSessionStartStatesOneSessionPerPR(t *testing.T) {
+// Agents kept submitting one branch for a whole stack, which the backend
+// refuses. Which PRs share a review is verify-submit's call, since Stacked
+// Verify is per user, so the instruction defers to it rather than fixing a rule.
+func TestSessionStartDefersStackGroupingToVerifySubmit(t *testing.T) {
 	var out bytes.Buffer
 	if err := emitSessionStart(&out, "run /plugin install aviator", true); err != nil {
 		t.Fatal(err)
 	}
 	_, text := contextOf(t, out.String())
-	for _, want := range []string{"exactly one PR", "3 submissions"} {
+	for _, want := range []string{"/verify-submit decides which PRs share a review", "never submit one branch to cover a whole stack"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("instruction missing %q: %q", want, text)
 		}
