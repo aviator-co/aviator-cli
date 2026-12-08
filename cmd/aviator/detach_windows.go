@@ -4,6 +4,7 @@ package main
 
 import "syscall"
 
+// detachedProcess is Win32's DETACHED_PROCESS, which syscall doesn't define.
 const detachedProcess = 0x00000008
 
 func detachedProcAttr() *syscall.SysProcAttr {

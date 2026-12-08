@@ -145,6 +145,7 @@ func installSkills(ctx context.Context, agents []adapter.Adapter, scope adapter.
 	if err != nil {
 		return nil, err
 	}
+	touchSkillsRefreshStamp()
 	var done []adapter.Adapter
 	var failed error
 	for _, dir := range dirs {
@@ -161,6 +162,10 @@ func installSkills(ctx context.Context, agents []adapter.Adapter, scope adapter.
 		if len(res.Installed) > 0 {
 			fmt.Printf("%s %s skills — %s (%s)%s\n", colors.Success("✓"), label,
 				displayPath("", dir), strings.Join(res.Installed, ", "), changeNote(res.Change))
+		}
+		if len(res.Removed) > 0 {
+			fmt.Printf("  %s removed %s, which Aviator no longer ships\n",
+				colors.Faint("·"), strings.Join(res.Removed, ", "))
 		}
 		if len(res.Kept) > 0 {
 			fmt.Printf("%s Kept your own %s in %s, which the CLI didn't write. Remove it and "+

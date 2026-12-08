@@ -183,3 +183,66 @@ func TestUninstallSkillsRemovesOnlyOurs(t *testing.T) {
 		t.Errorf("uninstall of a missing dir = %v, %v", c, err)
 	}
 }
+
+func TestHasInstalledSkillsNeedsTheMarker(t *testing.T) {
+	dir := t.TempDir()
+	if HasInstalledSkills(filepath.Join(dir, "missing")) {
+		t.Error("a missing dir has no installed skills")
+	}
+	mine := filepath.Join(dir, "mine", "SKILL.md")
+	if err := os.MkdirAll(filepath.Dir(mine), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(mine, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if HasInstalledSkills(dir) {
+		t.Error("a dir of only the user's own skills has no installed skills")
+	}
+	if _, err := InstallSkills(dir, Skills{"verify-submit": {"SKILL.md": []byte("x")}}); err != nil {
+		t.Fatal(err)
+	}
+	if !HasInstalledSkills(dir) {
+		t.Error("want true once the CLI installed a skill")
+	}
+}
+
+func TestInstallSkillsRemovesSkillsDroppedUpstream(t *testing.T) {
+	dir := t.TempDir()
+	before := Skills{"old-name": {"SKILL.md": []byte("x")}, "verify-submit": {"SKILL.md": []byte("x")}}
+	if _, err := InstallSkills(dir, before); err != nil {
+		t.Fatal(err)
+	}
+	mine := filepath.Join(dir, "mine", "SKILL.md")
+	if err := os.MkdirAll(filepath.Dir(mine), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(mine, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// Another run's staged copy, mid-install.
+	staged := filepath.Join(dir, ".decisions-123", skillMarker)
+	if err := os.MkdirAll(filepath.Dir(staged), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(staged, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	res, err := InstallSkills(dir, Skills{"verify-submit": {"SKILL.md": []byte("x")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Removed) != 1 || res.Removed[0] != "old-name" || res.Change != ChangeUpdated {
+		t.Errorf("install = %+v; want old-name removed", res)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "old-name")); !os.IsNotExist(err) {
+		t.Errorf("old-name still there: %v", err)
+	}
+	if _, err := os.Stat(mine); err != nil {
+		t.Errorf("the user's own skill was removed: %v", err)
+	}
+	if _, err := os.Stat(staged); err != nil {
+		t.Errorf("another run's staged copy was removed: %v", err)
+	}
+}

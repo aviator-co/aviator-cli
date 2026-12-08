@@ -31,8 +31,8 @@ var skillsSource = "https://codeload.github.com/aviator-co/agent-plugins/tar.gz/
 
 const (
 	skillsPrefix = "aviator/skills/"
-	// skillMarker marks a skill directory the CLI wrote, so uninstall removes
-	// only those.
+	// skillMarker marks a skill directory the CLI wrote: uninstall removes only
+	// those, and the background refresh runs only when one is present.
 	skillMarker   = ".aviator-cli"
 	maxSkillBytes = 4 << 20
 )
@@ -129,6 +129,7 @@ type SkillsResult struct {
 	Change    Change
 	Installed []string
 	Kept      []string
+	Removed   []string
 }
 
 // InstallSkills writes each skill into dir, replacing an earlier copy of it.
@@ -148,7 +149,42 @@ func InstallSkills(dir string, skills Skills) (SkillsResult, error) {
 			res.Change = c
 		}
 	}
+	removed, err := pruneSkills(dir, skills)
+	if err != nil {
+		return SkillsResult{}, err
+	}
+	if len(removed) > 0 {
+		res.Removed = removed
+		res.Change = ChangeUpdated
+	}
 	return res, nil
+}
+
+// pruneSkills removes the CLI-written skills agent-plugins no longer has, which
+// would otherwise linger with their old instructions.
+func pruneSkills(dir string, skills Skills) ([]string, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, errors.WithStack(err)
+	}
+	var removed []string
+	for _, e := range entries {
+		if isStaging(e.Name()) {
+			continue
+		}
+		if _, ok := skills[e.Name()]; ok {
+			continue
+		}
+		skill := filepath.Join(dir, e.Name())
+		if _, err := os.Stat(filepath.Join(skill, skillMarker)); err != nil {
+			continue
+		}
+		if err := os.RemoveAll(skill); err != nil {
+			return nil, errors.WithStack(err)
+		}
+		removed = append(removed, e.Name())
+	}
+	return removed, nil
 }
 
 var errNotOurs = errors.Sentinel("not an Aviator skill")
@@ -197,6 +233,11 @@ func installSkill(target string, files map[string][]byte) (Change, error) {
 		}
 	}
 	if err := os.Rename(staged, target); err != nil {
+		// Another run, such as the background refresh, may have just written
+		// the same skill here.
+		if now, rerr := readTree(target); rerr == nil && treesEqual(now, want) {
+			return change, nil
+		}
 		return ChangeNone, errors.WithStack(err)
 	}
 	return change, nil
@@ -243,6 +284,9 @@ func HasInstalledSkills(dir string) bool {
 		return false
 	}
 	for _, e := range entries {
+		if isStaging(e.Name()) {
+			continue
+		}
 		if _, err := os.Stat(filepath.Join(dir, e.Name(), skillMarker)); err == nil {
 			return true
 		}
@@ -261,6 +305,9 @@ func UninstallSkills(dir string) (Change, error) {
 	}
 	result := ChangeNone
 	for _, e := range entries {
+		if isStaging(e.Name()) {
+			continue
+		}
 		skill := filepath.Join(dir, e.Name())
 		if _, err := os.Stat(filepath.Join(skill, skillMarker)); err != nil {
 			continue
@@ -272,6 +319,11 @@ func UninstallSkills(dir string) (Change, error) {
 	}
 	return result, nil
 }
+
+// isStaging matches the dot-prefixed dirs installSkill stages a skill in, which
+// carry the marker before they're renamed into place; skill names never start
+// with a dot.
+func isStaging(name string) bool { return strings.HasPrefix(name, ".") }
 
 func readTree(dir string) (map[string][]byte, error) {
 	root, err := os.OpenRoot(dir)
