@@ -15,7 +15,7 @@ import (
 
 	"emperror.dev/errors"
 	"github.com/go-git/go-git/v5/plumbing/format/gitignore"
-	"go.yaml.in/yaml/v3"
+	"go.yaml.in/yaml/v4"
 )
 
 const (
