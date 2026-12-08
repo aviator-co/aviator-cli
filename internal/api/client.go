@@ -60,6 +60,15 @@ func (e *Error) Error() string {
 	return fmt.Sprintf("aviator API error (%d): %s", e.Status, e.Message)
 }
 
+// IsMissingRoute reports whether err is the bare 404 or 405 a backend
+// answers for a path or method it has no route for. A JSON error with a code,
+// such as a not-found for an unknown session, is not one.
+func IsMissingRoute(err error) bool {
+	var ae *Error
+	return errors.As(err, &ae) && ae.Code == "" &&
+		(ae.Status == http.StatusNotFound || ae.Status == http.StatusMethodNotAllowed)
+}
+
 // postJSON sends body as JSON to path and decodes a successful response into
 // out (which may be nil). Non-2xx responses are turned into an error using the
 // API's {error, message} envelope when present.
