@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func tarball(t *testing.T, files map[string]string) []byte {
@@ -122,6 +123,43 @@ func TestFindFallsBackToTheEarlierCopy(t *testing.T) {
 	}
 	if again.FetchErr == nil || again.Dir != first.Dir {
 		t.Errorf("got %+v, want %s with a fetch error", again, first.Dir)
+	}
+}
+
+func TestFindKeepsTheCopyItFallsBackToFromPruning(t *testing.T) {
+	up := true
+	serve(t, plugin, &up)
+	root := t.TempDir()
+	first, err := find(context.Background(), root, "decisions")
+	if err != nil {
+		t.Fatal(err)
+	}
+	copyDir := filepath.Dir(first.Dir)
+	old := time.Now().Add(-2 * keepFor)
+	if err := os.Chtimes(copyDir, old, old); err != nil {
+		t.Fatal(err)
+	}
+
+	up = false
+	if _, err := find(context.Background(), root, "decisions"); err != nil {
+		t.Fatal(err)
+	}
+	prune(root, filepath.Join(root, "a-newer-copy"))
+	if _, err := os.Stat(first.Dir); err != nil {
+		t.Errorf("the copy in use was pruned: %v", err)
+	}
+}
+
+func TestName(t *testing.T) {
+	for arg, want := range map[string]string{
+		"decisions":          "decisions",
+		"aviator:decisions":  "decisions",
+		"/aviator:decisions": "decisions",
+		"/verify-submit":     "verify-submit",
+	} {
+		if got := Name(arg); got != want {
+			t.Errorf("Name(%q) = %q, want %q", arg, got, want)
+		}
 	}
 }
 

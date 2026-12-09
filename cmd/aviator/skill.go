@@ -19,7 +19,7 @@ var skillCmd = &cobra.Command{
 	Args:              cobra.ExactArgs(1),
 	PersistentPreRunE: noSetup,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		name := args[0]
+		name := skills.Name(args[0])
 		skill, err := skills.Find(cmd.Context(), name)
 		if err != nil {
 			return err

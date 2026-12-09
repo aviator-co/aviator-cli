@@ -50,6 +50,12 @@ func Find(ctx context.Context, name string) (Skill, error) {
 	return find(ctx, filepath.Join(cache, "aviator", "skills"), name)
 }
 
+// Name turns the way a skill is written in another skill, such as
+// /aviator:decisions, into its name.
+func Name(arg string) string {
+	return strings.TrimPrefix(strings.TrimPrefix(arg, "/"), "aviator:")
+}
+
 func find(ctx context.Context, root, name string) (Skill, error) {
 	var res Skill
 	latest := newest(root)
@@ -65,6 +71,7 @@ func find(ctx context.Context, root, name string) (Skill, error) {
 	case err != nil:
 		res.FetchErr = err
 		res.Dir = latest
+		touch(latest)
 	case files == nil:
 		res.Dir = latest
 		touch(latest)
@@ -76,6 +83,7 @@ func find(ctx context.Context, root, name string) (Skill, error) {
 		case err != nil:
 			res.FetchErr = err
 			res.Dir = latest
+			touch(latest)
 		default:
 			res.Dir = dir
 			prune(root, dir)
