@@ -254,7 +254,10 @@ evidence arrives. The manifest is JSON:
 
 File paths are relative to the manifest, and `commit_sha` is the full SHA the
 evidence was captured against (`--commit` overrides it). A run starts once
-every file is uploaded and the evidence is for the PR's head commit.
+every file is uploaded and the evidence is for the PR's head commit. An
+optional `setup` string, at the top level or on a scenario (at most 4000
+characters), says how the evidence was produced, so step text stays about what
+was done.
 Submitting again replaces the earlier submission and skips files that are
 already uploaded. `--json` prints one `files` entry per declared file with its
 `path`, `evidence_id` and `status`, and the command exits non-zero when any

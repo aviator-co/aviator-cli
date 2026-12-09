@@ -38,10 +38,12 @@ type ScenarioRun struct {
 
 // Scenario is what a scenario run set out to exercise.
 type Scenario struct {
-	ID       int                 `json:"id"`
-	Summary  string              `json:"summary"`
-	Steps    []ScenarioStep      `json:"steps"`
-	Criteria []ScenarioCriterion `json:"criteria"`
+	ID              int                 `json:"id"`
+	Summary         string              `json:"summary"`
+	Setup           *string             `json:"setup"`
+	SubmissionSetup *string             `json:"submission_setup"`
+	Steps           []ScenarioStep      `json:"steps"`
+	Criteria        []ScenarioCriterion `json:"criteria"`
 }
 
 // ScenarioStep is one step of a scenario.

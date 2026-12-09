@@ -17,12 +17,14 @@ import (
 // one upload URL per declared file.
 type EvidenceManifest struct {
 	CommitSHA string             `json:"commit_sha"`
+	Setup     string             `json:"setup,omitempty"`
 	Scenarios []ManifestScenario `json:"scenarios"`
 }
 
 // ManifestScenario is one scenario in a manifest.
 type ManifestScenario struct {
 	Summary  string              `json:"summary"`
+	Setup    string              `json:"setup,omitempty"`
 	Steps    []ManifestStep      `json:"steps"`
 	Criteria []ManifestCriterion `json:"criteria,omitempty"`
 }

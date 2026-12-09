@@ -217,8 +217,8 @@ The CLI targets endpoints in the `mergeit` backend:
   only comes back with the `acceptance_criteria` group, which `aviator results`
   and `aviator scenarios` request; without it `scenarios` falls back to
   `latest`. `latest_verification` stays the latest started run.
-- `POST /api/v1/verify/<n>/evidence` — `{commit_sha, scenarios: [{summary,
-  criteria?, steps: [{text, evidence?: [{type, label, content_type,
+- `POST /api/v1/verify/<n>/evidence` — `{commit_sha, setup?, scenarios:
+  [{summary, setup?, criteria?, steps: [{text, evidence?: [{type, label, content_type,
   size_bytes, sha256}]}]}]}`. Replaces the session's submitted scenarios and
   returns one upload slot per evidence file (`id`, `upload_url`,
   `content_type`, `already_uploaded`), in manifest order. The on-disk manifest
@@ -226,6 +226,10 @@ The CLI targets endpoints in the `mergeit` backend:
   size and sha256, and rejects keys it doesn't know. Each file is a plain PUT
   to its `upload_url` with the declared content type, no bearer token and no
   overall timeout, only a cap on the wait for storage's response.
+  Both `setup` fields are optional text (at most 4000 characters, checked
+  client-side too) on how the evidence was produced, and are left out of the
+  request when empty. `aviator scenarios --json` echoes each scenario's `setup` and its
+  submission's top-level one as `submission_setup`.
   `started_run_id` is set when every file was already
   uploaded and a run started.
 - `POST /api/v1/verify/<n>/evidence/complete` — `{evidence_ids}`. Confirms

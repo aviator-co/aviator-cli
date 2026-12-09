@@ -45,8 +45,45 @@ func TestSubmitEvidenceManifest(t *testing.T) {
 	if got.CommitSHA != "4f2c9e1a" || len(got.Scenarios) != 1 || got.Scenarios[0].Criteria[0].StableKey == nil {
 		t.Errorf("sent = %+v", got)
 	}
+	if got.Setup != "" || got.Scenarios[0].Setup != "" {
+		t.Errorf("setup = %q, %q", got.Setup, got.Scenarios[0].Setup)
+	}
 	if resp.Scenarios[0].ScenarioRunID != 70 || resp.Scenarios[0].Steps[1].Evidence[0].ID != 900 {
 		t.Errorf("resp = %+v", resp)
+	}
+}
+
+func TestSubmitEvidenceManifestSetup(t *testing.T) {
+	var bodies []map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Errorf("decode: %v", err)
+		}
+		bodies = append(bodies, body)
+		w.WriteHeader(http.StatusCreated)
+		_, _ = w.Write([]byte(`{"runbook_number":123,"commit_sha":"4f2c9e1a","scenarios":[]}`))
+	}))
+	defer srv.Close()
+
+	client := newTestClient(srv)
+	for _, manifest := range []EvidenceManifest{
+		{CommitSHA: "4f2c9e1a", Scenarios: []ManifestScenario{{Summary: "s", Steps: []ManifestStep{{Text: "t"}}}}},
+		{CommitSHA: "4f2c9e1a", Setup: "just dev", Scenarios: []ManifestScenario{{Summary: "s", Setup: "seeded org", Steps: []ManifestStep{{Text: "t"}}}}},
+	} {
+		if _, err := client.SubmitEvidenceManifest(context.Background(), 123, manifest); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+	}
+	without, with := bodies[0], bodies[1]
+	if _, ok := without["setup"]; ok {
+		t.Errorf("top-level setup sent without one: %v", without)
+	}
+	if _, ok := without["scenarios"].([]any)[0].(map[string]any)["setup"]; ok {
+		t.Errorf("scenario setup sent without one: %v", without)
+	}
+	if with["setup"] != "just dev" || with["scenarios"].([]any)[0].(map[string]any)["setup"] != "seeded org" {
+		t.Errorf("sent = %v", with)
 	}
 }
 

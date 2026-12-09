@@ -98,6 +98,32 @@ func TestLoadEvidenceManifestCommitFlagWins(t *testing.T) {
 	}
 }
 
+func TestLoadEvidenceManifestSetup(t *testing.T) {
+	loaded, err := loadEvidenceManifest(writeManifestFixture(t, goodManifest), "")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if loaded.manifest.Setup != "" || loaded.manifest.Scenarios[0].Setup != "" {
+		t.Errorf("setup without one in the manifest = %+v", loaded.manifest)
+	}
+
+	scenarioSetup := strings.Repeat("é", 4000)
+	manifest := strings.Replace(goodManifest, `"scenarios": [`,
+		`"setup": "just dev against a seeded database", "scenarios": [`, 1)
+	manifest = strings.Replace(manifest, `"summary": "Toggle the flag and reload",`,
+		`"summary": "Toggle the flag and reload", "setup": "`+scenarioSetup+`",`, 1)
+	loaded, err = loadEvidenceManifest(writeManifestFixture(t, manifest), "")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if loaded.manifest.Setup != "just dev against a seeded database" {
+		t.Errorf("setup = %q", loaded.manifest.Setup)
+	}
+	if loaded.manifest.Scenarios[0].Setup != scenarioSetup {
+		t.Errorf("scenario setup has %d characters", len([]rune(loaded.manifest.Scenarios[0].Setup)))
+	}
+}
+
 func TestLoadEvidenceManifestRejectsBadEntries(t *testing.T) {
 	cases := map[string]string{
 		"missing file":  strings.Replace(goodManifest, "shots/home.png", "shots/nope.png", 1),
@@ -109,6 +135,10 @@ func TestLoadEvidenceManifestRejectsBadEntries(t *testing.T) {
 		"old commit":    strings.Replace(goodManifest, `"commit_sha"`, `"commit"`, 1),
 		"yaml":          "commit: 4f2c9e1a7b3d5c6e8f9a0b1c2d3e4f5a6b7c8d9e\nscenarios: []\n",
 		"short commit":  strings.Replace(goodManifest, "4f2c9e1a7b3d5c6e8f9a0b1c2d3e4f5a6b7c8d9e", "4f2c9e1", 1),
+		"long setup": strings.Replace(goodManifest, `"scenarios": [`,
+			`"setup": "`+strings.Repeat("x", 4001)+`", "scenarios": [`, 1),
+		"long scenario setup": strings.Replace(goodManifest, `"summary": "Toggle the flag and reload",`,
+			`"summary": "Toggle the flag and reload", "setup": "`+strings.Repeat("x", 4001)+`",`, 1),
 	}
 	for name, manifest := range cases {
 		path := writeManifestFixture(t, manifest)
