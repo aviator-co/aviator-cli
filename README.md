@@ -91,6 +91,11 @@ aviator init --scope local   # just you, in this repo only
 only. Re-run `init` any time to update; `aviator hooks uninstall` removes the
 hooks.
 
+The skills the hooks name come from the Aviator plugin in
+[agent-plugins](https://github.com/aviator-co/agent-plugins). Until an agent
+has it installed, the hooks point the agent at `aviator skill <name>`, which
+downloads the current skills and prints where the named one is.
+
 ### Submit for verification
 
 ```bash

@@ -53,7 +53,7 @@ var reviewCommands = []*regexp.Regexp{
 const commitOrPushText = "Verify: does this branch have a session? Check with " +
 	"`aviator sessions --repo <owner/repo> --branch <branch>`. If it has one, update its " +
 	"criteria to match the code. If not, run /verify-submit before any command that opens " +
-	"a PR."
+	"a PR. If that skill isn't installed, run `aviator skill verify-submit` and follow it."
 
 // reminderText is delivered beside the tool result, once the PR command has
 // already run, so it asks for a repair rather than for the submission.
@@ -62,12 +62,14 @@ const reminderText = "Verify: if this branch has no session, this PR is out of o
 	"`Review: <url>` line at the top of the body, not by pushing the branch. Find the " +
 	"session with " +
 	"`aviator sessions --repo <owner/repo> --branch <branch>`, or run /verify-submit if the " +
-	"branch doesn't have one yet."
+	"branch doesn't have one yet. If that skill isn't installed, run " +
+	"`aviator skill verify-submit` and follow it."
 
 // reviewText also follows these commands on the agent's own PRs, so it opens
 // with the condition.
 const reviewText = "Aviator: if you're reviewing someone else's PR, read its decisions with " +
-	"/aviator:decisions before judging the code."
+	"/aviator:decisions before judging the code. If that skill isn't installed, run " +
+	"`aviator skill decisions` and follow it."
 
 // signInText is appended when the machine has no Aviator credentials, since an
 // agent that reaches /verify-submit without them only finds out when the
@@ -99,7 +101,8 @@ func sessionText(howToInstall string) string {
 		"include it in any plan that ends in a pull request. " +
 		"For stacked or multi-PR work, /verify-submit decides which PRs share a review and " +
 		"asks the user; never submit one branch to cover a whole stack. " +
-		"If /verify-submit isn't available: " + howToInstall
+		"If /verify-submit isn't available: " + howToInstall + " Until then, run " +
+		"`aviator skill verify-submit` and follow it."
 }
 
 func isPRCommand(cmd string) bool {

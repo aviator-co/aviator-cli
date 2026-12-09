@@ -38,6 +38,7 @@ cmd/aviator/        # CLI entry point + commands (one file per command)
   comments.go       # `aviator comments <list|show>` (hidden) + commentsError
   comments_apply.go # `aviator comments apply` -> POST batch, per-item results
   comments_format.go  # text rendering + `--json` structs for the comments commands
+  skill.go          # `aviator skill`   -> point an agent without the plugin at a fetched skill
   specbits.go       # `aviator specbits <list|show|submit>` (alias: specbit)
   specbits_format.go   # text rendering + `--json` structs for the specbits commands
   specbits_guidance.go # `aviator specbits guidance` -> local, no network: guidance files for the branch's changes
@@ -50,6 +51,7 @@ internal/
   git/              # git plumbing (repo root, changed files, ls-files)
   specbits/         # specbit guidance files: frontmatter parsing and path matching
   auth/             # OAuth login, keychain token store, refreshing TokenSource
+  skills/           # fetch + cache the Aviator plugin's skills from agent-plugins
   utils/colors/     # terminal color helpers
 ```
 

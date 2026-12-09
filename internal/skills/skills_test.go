@@ -1,0 +1,151 @@
+package skills
+
+import (
+	"archive/tar"
+	"bytes"
+	"compress/gzip"
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func tarball(t *testing.T, files map[string]string) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	gz := gzip.NewWriter(&buf)
+	tw := tar.NewWriter(gz)
+	for name, body := range files {
+		if err := tw.WriteHeader(&tar.Header{Name: name, Mode: 0o644, Size: int64(len(body)), Typeflag: tar.TypeReg}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tw.Write([]byte(body)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := tw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := gz.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+func serve(t *testing.T, files map[string]string, up *bool) *int {
+	t.Helper()
+	body := tarball(t, files)
+	downloads := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case !*up:
+			w.WriteHeader(http.StatusServiceUnavailable)
+		case r.Header.Get("If-None-Match") == `"v1"`:
+			w.WriteHeader(http.StatusNotModified)
+		default:
+			downloads++
+			w.Header().Set("ETag", `"v1"`)
+			_, _ = w.Write(body)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	old := source
+	source = srv.URL
+	t.Cleanup(func() { source = old })
+	return &downloads
+}
+
+var plugin = map[string]string{
+	"agent-plugins-main/aviator/skills/verify-submit/SKILL.md":                  "submit",
+	"agent-plugins-main/aviator/skills/verify-submit/references/criteria.md":    "rules",
+	"agent-plugins-main/aviator/skills/decisions/SKILL.md":                      "decide",
+	"agent-plugins-main/aviator/skills/no-skill-file/notes.md":                  "x",
+	"agent-plugins-main/aviator/skills/verify-submit/../../../../../etc/passwd": "x",
+	"agent-plugins-main/av-cli/skills/av-cli/SKILL.md":                          "other plugin",
+	"agent-plugins-main/README.md":                                              "readme",
+}
+
+func TestFindWritesOnlyThePluginsSkills(t *testing.T) {
+	up := true
+	serve(t, plugin, &up)
+	root := t.TempDir()
+
+	skill, err := find(context.Background(), root, "verify-submit")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if skill.FetchErr != nil {
+		t.Errorf("FetchErr = %v, want nil", skill.FetchErr)
+	}
+	got, err := os.ReadFile(filepath.Join(skill.Dir, "references", "criteria.md"))
+	if err != nil || string(got) != "rules" {
+		t.Errorf("references/criteria.md = %q, %v; want rules", got, err)
+	}
+	if got := names(filepath.Dir(skill.Dir)); strings.Join(got, ",") != "decisions,verify-submit" {
+		t.Errorf("skills = %v, want [decisions verify-submit]", got)
+	}
+}
+
+func TestFindDownloadsOnlyWhenTheSkillsChanged(t *testing.T) {
+	up := true
+	downloads := serve(t, plugin, &up)
+	root := t.TempDir()
+	first, err := find(context.Background(), root, "decisions")
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, err := find(context.Background(), root, "verify-submit")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if *downloads != 1 || filepath.Dir(again.Dir) != filepath.Dir(first.Dir) {
+		t.Errorf("downloads = %d, dirs %s and %s; want one download into one copy", *downloads, first.Dir, again.Dir)
+	}
+}
+
+func TestFindFallsBackToTheEarlierCopy(t *testing.T) {
+	up := true
+	serve(t, plugin, &up)
+	root := t.TempDir()
+	first, err := find(context.Background(), root, "decisions")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	up = false
+	again, err := find(context.Background(), root, "decisions")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again.FetchErr == nil || again.Dir != first.Dir {
+		t.Errorf("got %+v, want %s with a fetch error", again, first.Dir)
+	}
+}
+
+func TestFindFailsWithNothingToFallBackOn(t *testing.T) {
+	up := false
+	serve(t, plugin, &up)
+	if _, err := find(context.Background(), t.TempDir(), "decisions"); err == nil {
+		t.Fatal("want an error when the download fails and nothing is cached")
+	}
+}
+
+func TestFindNamesTheAvailableSkillsForAnUnknownOne(t *testing.T) {
+	up := true
+	serve(t, plugin, &up)
+	_, err := find(context.Background(), t.TempDir(), "nope")
+	if err == nil || !strings.Contains(err.Error(), "decisions, verify-submit") {
+		t.Fatalf("err = %v, want it to list decisions, verify-submit", err)
+	}
+}
+
+func TestFindFailsForAnArchiveWithoutSkills(t *testing.T) {
+	up := true
+	serve(t, map[string]string{"agent-plugins-main/README.md": "readme"}, &up)
+	if _, err := find(context.Background(), t.TempDir(), "decisions"); err == nil {
+		t.Fatal("want an error for an archive with no skills")
+	}
+}
