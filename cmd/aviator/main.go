@@ -62,6 +62,7 @@ func init() {
 		invariantsCmd,
 		hooksCmd,
 		initCmd,
+		skillCmd,
 		versionCmd,
 	)
 }

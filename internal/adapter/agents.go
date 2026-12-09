@@ -33,8 +33,8 @@ var registry = []Adapter{
 		repoFile:  ".claude/settings.json",
 		localFile: ".claude/settings.local.json",
 		userFile:  "settings.json",
-		install: "run `/plugin marketplace add aviator-co/agent-plugins` then " +
-			"`/plugin install aviator@aviator-plugins`.",
+		install: "tell the user to run `/plugin marketplace add aviator-co/agent-plugins` " +
+			"then `/plugin install aviator@aviator-plugins`.",
 		cursorImports: true,
 	},
 	settingsAgent{
@@ -44,8 +44,8 @@ var registry = []Adapter{
 		userFile: "hooks.json",
 		note: "run /hooks and trust it — Codex won't fire an untrusted hook. " +
 			"https://docs.aviator.co/verify/how-to-guides/set-up-agent-hooks#codex-needs-one-extra-step",
-		install: "install the verify-submit and decisions skills from " +
-			"https://github.com/aviator-co/agent-plugins into your Codex skills directory.",
+		install: "tell the user to run `codex plugin marketplace add aviator-co/agent-plugins` " +
+			"then `codex plugin add aviator@aviator-plugins`.",
 	},
 	cursorAgent{},
 }

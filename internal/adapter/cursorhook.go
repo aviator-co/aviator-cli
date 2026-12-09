@@ -68,9 +68,8 @@ func (a cursorAgent) Uninstall(scope Scope, repoRoot string) (Change, error) {
 	return uninstallCursorHook(a.HookFile(scope, repoRoot))
 }
 
-const cursorInstall = "install the aviator plugin from the aviator-co/agent-plugins " +
-	"marketplace in Cursor's plugin settings, or copy its verify-submit and decisions " +
-	"skills from https://github.com/aviator-co/agent-plugins into .cursor/skills/."
+const cursorInstall = "tell the user to install the aviator plugin from the " +
+	"aviator-co/agent-plugins marketplace in Cursor's plugin settings."
 
 func (cursorAgent) EmitSessionStart(stdout io.Writer, signedIn bool) error {
 	text := sessionText(cursorInstall)
