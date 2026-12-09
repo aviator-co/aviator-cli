@@ -119,6 +119,11 @@ runs instead of the repo default. It works on `aviator verify r/123` and
 `aviator edit r/123` too, and sticks: later runs on the session, automatic ones
 included, keep using it until it's changed again.
 
+`--keep-warm` boots the session's sandbox preview on each new commit to the
+review and pauses it once it's set up, so opening the preview later is fast.
+It's off by default, only applies to sandbox previews (previews your CI deploys
+aren't affected), and is changed with `aviator edit r/123 --keep-warm[=false]`.
+
 `--scenario-guidance "<note>"` tells Verify how to check the change (say, which
 seeded user to log in as). It's read when the session's first scenarios are
 written, normally on its first run, and can't be changed or read back after.
@@ -190,6 +195,7 @@ aviator evidence 4567 -o trace.json   # download one evidence file, e.g. a run t
 aviator edit r/123 --expected-version 4 --criteria "..."
 aviator edit r/123 --intent "..."
 aviator edit r/123 --preview docs                  # switch preview config, no run
+aviator edit r/123 --keep-warm=false               # stop booting the preview on each commit
 aviator dismiss r/123 --key <key>                  # delete a task criterion
 aviator dismiss r/123 --criteria-json \
   '[{"stable_key": "<key>", "action": "waive", "justification": "..."}]'

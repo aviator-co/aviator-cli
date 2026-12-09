@@ -172,6 +172,53 @@ func warnPreviewNotApplied(sent string, got *string) {
 	}
 }
 
+// keepWarmNotAppliedWarning explains a --keep-warm the server didn't save, or
+// "" when it did. Backends that predate it ignore the field and leave
+// keep_preview_warm out of the response.
+func keepWarmNotAppliedWarning(sent, got *bool) string {
+	switch {
+	case sent == nil:
+		return ""
+	case got == nil:
+		return keepWarmUnsupported(*sent)
+	case *got != *sent:
+		return fmt.Sprintf("asked for keep preview warm %s, but the session has it %s",
+			onOff(*sent), onOff(*got))
+	}
+	return ""
+}
+
+func keepWarmUnsupported(sent bool) string {
+	return fmt.Sprintf("this Aviator backend doesn't support keeping previews warm yet, "+
+		"so --keep-warm=%t wasn't applied", sent)
+}
+
+func warnKeepWarmNotApplied(sent, got *bool) {
+	if msg := keepWarmNotAppliedWarning(sent, got); msg != "" {
+		fmt.Fprintf(os.Stderr, "%s %s\n", colors.Warning("warning:"), msg)
+	}
+}
+
+func keepWarmFlag(cmd *cobra.Command, value bool) *bool {
+	if !cmd.Flags().Changed("keep-warm") {
+		return nil
+	}
+	return &value
+}
+
+func onOff(b bool) string {
+	if b {
+		return "on"
+	}
+	return "off"
+}
+
+const keepWarmHelp = "--keep-warm keeps the session's sandbox preview warm: each new commit on\n" +
+	"the review boots the preview and pauses it once it's set up, so opening\n" +
+	"the preview later is fast. It's off by default, applies only to sandbox\n" +
+	"previews (previews your CI deploys aren't affected), and is changed with\n" +
+	"aviator edit --keep-warm[=false].\n"
+
 const scenarioSourceExternal = "external"
 
 // readPayloadFile reads a request body file, or stdin for -, unparsed, for

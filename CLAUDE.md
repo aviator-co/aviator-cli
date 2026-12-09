@@ -144,7 +144,7 @@ The CLI targets endpoints in the `mergeit` backend:
 
 - `POST /api/v1/verify` — `{repository:{org,name}, intent, acceptance_criteria,
   working_branch?, target_branch?, spec_file?, preview_config_name?,
-  scenario_guidance?}`. Creates a verify-only runbook session, owned by the
+  scenario_guidance?, keep_preview_warm?}`. Creates a verify-only runbook session, owned by the
   caller, seeded with the criteria. `preview_config_name` (`--preview`) names
   one of the repo's preview configs; unknown names are a 400 `invalid-input`.
   `scenario_guidance` (`--scenario-guidance`) is held on the session and read
@@ -153,6 +153,13 @@ The CLI targets endpoints in the `mergeit` backend:
   blank flag. It isn't returned or editable, and never reaches the evaluator.
   `draft: true` (`--external-evidence`) creates the session as a draft that
   runs nothing until evidence is submitted; the response echoes `draft`.
+  `keep_preview_warm` (`--keep-warm`, default off) boots the session's
+  sandbox preview on each new commit and pauses it once set up; it's sent
+  only when the flag is passed and echoed in the response, the session
+  (PATCH), and the detail. A backend that predates it ignores the field and
+  returns no `keep_preview_warm`, which the CLI warns about; a PATCH with
+  only `keep_preview_warm` gets its 400 `invalid-input` instead, which `edit`
+  turns into the same not-supported message as an error.
 - `POST /api/v1/runbook` — `{repository, intent, oneshot, target_branch?,
   spec_file?, acceptance_criteria?, ...}`. Creates a runbook from an intent
   (`prompt` is a deprecated backend alias; the CLI sends `intent`); criteria
@@ -162,10 +169,11 @@ The CLI targets endpoints in the `mergeit` backend:
   Lists sessions in a repo, newest first, for `aviator sessions`: the caller's,
   or everyone's in the account with `all_users=true`, which `--pr` always sends.
 - `PATCH /api/v1/verify/<n>` — `{intent?, acceptance_criteria?,
-  expected_version?, preview_config_name?}`, at least one of intent, criteria,
-  or preview config; `expected_version` is required with criteria (409
+  expected_version?, preview_config_name?, keep_preview_warm?}`, at least one
+  of intent, criteria, preview config, or keep-warm; `expected_version` is required with criteria (409
   `stale-runbook-version` when it's behind). Returns the session with its
-  `url`, `version`, and `preview_config_name`. Starts no run.
+  `url`, `version`, `preview_config_name`, and `keep_preview_warm`. Starts
+  no run.
 - `POST /api/v1/verify/<n>/runs` — `{evaluator_only?, force?,
   preview_config_name?, regenerate_feedback?}`. Triggers a verification run,
   deduplicated against an equivalent run unless `force`, `regenerate_feedback`,
