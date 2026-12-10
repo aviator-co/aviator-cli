@@ -17,8 +17,6 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// pluginRepo is where /verify-submit comes from. init never checks whether it's
-// installed; it just says where to get it.
 const pluginRepo = "https://github.com/aviator-co/agent-plugins"
 
 const setupBranch = "aviator-setup"
@@ -292,9 +290,9 @@ func printTeammateNote(agents []adapter.Adapter) {
 }
 
 func printPluginNote() {
-	fmt.Printf("\n%s The hook points at /verify-submit, which ships in the Aviator agent\n",
+	fmt.Printf("\n%s /verify-submit works without the Aviator agent plugin, through\n",
 		colors.Faint("·"))
-	fmt.Printf("  plugin rather than this CLI. Install it from %s\n", pluginRepo)
+	fmt.Printf("  `aviator skill verify-submit`. The plugin is optional: %s\n", pluginRepo)
 }
 
 func printAuthNote() {

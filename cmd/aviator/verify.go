@@ -91,9 +91,10 @@ var verifyCmd = &cobra.Command{
 		"\"<feedback>\" rewrites them before the run, with the feedback saying\n" +
 		"what the new ones should do differently.\n" +
 		"\n" +
-		"Coding agents: use the /verify-submit skill from\n" +
-		pluginRepo + ", which drafts the intent and\n" +
-		"criteria with you.\n" +
+		"Coding agents: use the /verify-submit skill, which drafts the intent and\n" +
+		"criteria with you. It comes with the Aviator agent plugin at\n" +
+		pluginRepo + ", or from\n" +
+		"`aviator skill verify-submit` without it.\n" +
 		"\n" +
 		"How a PR gets its review: " + docsPRLink + "\n" +
 		"Starting a new run: " + docsResults + "#starting-a-new-run",
