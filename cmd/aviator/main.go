@@ -51,6 +51,7 @@ func init() {
 		loginCmd,
 		logoutCmd,
 		verifyCmd,
+		cancelCmd,
 		runbookCmd,
 		showCmd,
 		sessionsCmd,
