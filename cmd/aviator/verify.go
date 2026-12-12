@@ -14,6 +14,7 @@ import (
 var verifyFlags struct {
 	Repo                string
 	Intent              string
+	Title               string
 	Criteria            []string
 	CriteriaFile        string
 	WorkingBranch       string
@@ -32,7 +33,7 @@ var verifyFlags struct {
 // verifySubmitOnlyFlags are meaningless when triggering a run on an existing
 // session, so trigger mode rejects them by name.
 var verifySubmitOnlyFlags = []string{
-	"repo", "intent", "criteria", "criteria-file",
+	"repo", "intent", "title", "criteria", "criteria-file",
 	"working-branch", "target-branch", "spec", "scenario-guidance", "external-evidence", "draft",
 }
 
@@ -136,6 +137,10 @@ func runVerifySubmit(cmd *cobra.Command) error {
 		return errors.New("at least one --criteria (or --criteria-file) is required")
 	}
 
+	if cmd.Flags().Changed("title") && strings.TrimSpace(verifyFlags.Title) == "" {
+		return errors.New("--title can't be blank")
+	}
+
 	guidance := strings.TrimSpace(verifyFlags.ScenarioGuidance)
 	if cmd.Flags().Changed("scenario-guidance") && guidance == "" {
 		return errors.New("--scenario-guidance can't be blank")
@@ -157,6 +162,7 @@ func runVerifySubmit(cmd *cobra.Command) error {
 	resp, err := client.SubmitVerify(ctx, api.SubmitVerifyRequest{
 		Repository:         repo,
 		Intent:             verifyFlags.Intent,
+		Title:              strings.TrimSpace(verifyFlags.Title),
 		AcceptanceCriteria: criteria,
 		WorkingBranch:      verifyFlags.WorkingBranch,
 		TargetBranch:       verifyFlags.TargetBranch,
@@ -269,6 +275,7 @@ func init() {
 	f := verifyCmd.Flags()
 	f.StringVar(&verifyFlags.Repo, "repo", "", "GitHub repo as owner/repo")
 	f.StringVar(&verifyFlags.Intent, "intent", "", "short description of the change to verify")
+	f.StringVar(&verifyFlags.Title, "title", "", "short title for the review, shown in the app; a review with one PR shows that PR's title (submit mode only)")
 	f.StringVar(&verifyFlags.WorkingBranch, "working-branch", "", "branch the work lives on (optional)")
 	f.StringVar(&verifyFlags.TargetBranch, "target-branch", "", "base branch to verify against (defaults to the repo default)")
 	f.StringVar(&verifyFlags.Spec, "spec", "", "path to an optional spec file")

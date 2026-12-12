@@ -6,6 +6,7 @@ import "context"
 type SubmitVerifyRequest struct {
 	Repository         Repository `json:"repository"`
 	Intent             string     `json:"intent"`
+	Title              string     `json:"title,omitempty"`
 	AcceptanceCriteria []string   `json:"acceptance_criteria"`
 	WorkingBranch      string     `json:"working_branch,omitempty"`
 	TargetBranch       string     `json:"target_branch,omitempty"`

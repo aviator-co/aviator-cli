@@ -206,6 +206,7 @@ func resetAddFlags(t *testing.T) {
 			CriteriaFile    string
 			ExpectedVersion int
 			Intent          string
+			Title           string
 			New             bool
 			From            string
 			Repo            string
