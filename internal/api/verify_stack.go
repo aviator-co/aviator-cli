@@ -79,6 +79,7 @@ type NewStackedVerifyRequest struct {
 	Repository        Repository `json:"repository"`
 	PRNumbers         []int      `json:"pr_numbers"`
 	Intent            string     `json:"intent"`
+	Title             string     `json:"title,omitempty"`
 	Criteria          []string   `json:"criteria"`
 	FromRunbookNumber *int       `json:"from_runbook_number,omitempty"`
 }

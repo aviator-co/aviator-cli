@@ -19,6 +19,7 @@ var verifyAddFlags struct {
 	CriteriaFile    string
 	ExpectedVersion int
 	Intent          string
+	Title           string
 	New             bool
 	From            string
 	Repo            string
@@ -59,7 +60,7 @@ var verifyAddCmd = &cobra.Command{
 		if len(args) != 1 {
 			return errors.New("add needs the review id, e.g. aviator verify add r/42 --pr 102 ... (or --new for a new review)")
 		}
-		for _, name := range []string{"from", "repo"} {
+		for _, name := range []string{"from", "repo", "title"} {
 			if cmd.Flags().Changed(name) {
 				return errors.Errorf("--%s only applies with --new", name)
 			}
@@ -140,7 +141,13 @@ func runVerifyAddNew(cmd *cobra.Command) error {
 	if len(criteria) == 0 {
 		return errors.New("--criteria-file (or --criteria) is required, with the full list for these PRs")
 	}
-	req := api.NewStackedVerifyRequest{Repository: repo, PRNumbers: prs, Intent: intent, Criteria: criteria}
+	title := strings.TrimSpace(f.Title)
+	if cmd.Flags().Changed("title") && title == "" {
+		return errors.New("--title can't be blank")
+	}
+	req := api.NewStackedVerifyRequest{
+		Repository: repo, PRNumbers: prs, Intent: intent, Title: title, Criteria: criteria,
+	}
 	if f.From != "" {
 		from, err := parseRunbookID(f.From)
 		if err != nil {
@@ -434,6 +441,7 @@ func init() {
 	af.BoolVar(&verifyAddFlags.New, "new", false, "open a new ready review holding the --pr PRs instead of adding to one")
 	af.StringVar(&verifyAddFlags.From, "from", "", "with --new, the review the PRs were removed from (e.g. r/42)")
 	af.StringVar(&verifyAddFlags.Repo, "repo", "", "with --new, the repository as owner/repo")
+	af.StringVar(&verifyAddFlags.Title, "title", "", "with --new, short title for the review, shown in the app; a review with one PR shows that PR's title")
 	af.BoolVar(&verifyAddFlags.JSON, "json", false, "print the result as a single JSON object instead of the human summary")
 
 	rmf := verifyRemoveCmd.Flags()

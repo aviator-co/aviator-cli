@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"strings"
 
 	"emperror.dev/errors"
 	"github.com/aviator-co/aviator-cli/internal/api"
@@ -11,6 +12,7 @@ import (
 
 var editFlags struct {
 	Intent          string
+	Title           string
 	Criteria        []string
 	CriteriaFile    string
 	ExpectedVersion int
@@ -20,9 +22,13 @@ var editFlags struct {
 
 var editCmd = &cobra.Command{
 	Use:   "edit <id>",
-	Short: "Update a review or runbook session's intent, acceptance criteria, or preview config (e.g. aviator edit r/123)",
-	Long: "Update a session's intent, replace its acceptance criteria, or switch the\n" +
-		"preview config its runs use (--preview), in any combination.\n" +
+	Short: "Update a review or runbook session's intent, title, acceptance criteria, or preview config (e.g. aviator edit r/123)",
+	Long: "Update a session's intent or title, replace its acceptance criteria, or\n" +
+		"switch the preview config its runs use (--preview), in any combination.\n" +
+		"\n" +
+		"A review with one PR is titled after that PR. A review with several\n" +
+		"keeps its title through intent edits and added or removed PRs; only\n" +
+		"--title changes it.\n" +
 		"\n" +
 		"A preview config choice sticks until changed. Going back to the repo\n" +
 		"default means passing that config's name.\n" +
@@ -43,8 +49,12 @@ var editCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		if editFlags.Intent == "" && len(criteria) == 0 && editFlags.Preview == "" {
-			return errors.New("pass --intent, --criteria (or --criteria-file), or --preview")
+		title := strings.TrimSpace(editFlags.Title)
+		if cmd.Flags().Changed("title") && title == "" {
+			return errors.New("--title can't be blank")
+		}
+		if editFlags.Intent == "" && title == "" && len(criteria) == 0 && editFlags.Preview == "" {
+			return errors.New("pass --intent, --title, --criteria (or --criteria-file), or --preview")
 		}
 		if len(criteria) > 0 && !cmd.Flags().Changed("expected-version") {
 			return errors.New("--expected-version is required when replacing criteria")
@@ -56,6 +66,7 @@ var editCmd = &cobra.Command{
 		}
 		resp, err := client.EditVerify(cmd.Context(), runbookNumber, api.EditVerifyRequest{
 			Intent:             editFlags.Intent,
+			Title:              title,
 			AcceptanceCriteria: criteria,
 			ExpectedVersion:    editFlags.ExpectedVersion,
 			PreviewConfigName:  editFlags.Preview,
@@ -84,6 +95,7 @@ func init() {
 	registerCriteriaFlags(editCmd, &editFlags.Criteria, &editFlags.CriteriaFile)
 	f := editCmd.Flags()
 	f.StringVar(&editFlags.Intent, "intent", "", "new intent for the session")
+	f.StringVar(&editFlags.Title, "title", "", "short title for the review, shown in the app; a review with one PR shows that PR's title")
 	f.IntVar(&editFlags.ExpectedVersion, "expected-version", 0,
 		"session version you expect to be editing (required with --criteria; guards against stale edits)")
 	f.StringVar(&editFlags.Preview, "preview", "",
