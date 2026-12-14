@@ -430,6 +430,7 @@ func newMembersJSON(members []api.SessionMember) []memberJSON {
 
 type stackedSessionJSON struct {
 	sessionRef
+	Title   *string      `json:"title"`
 	State   *string      `json:"state"`
 	Version *int         `json:"version"`
 	Members []memberJSON `json:"members"`
@@ -438,6 +439,7 @@ type stackedSessionJSON struct {
 func newStackedSessionJSON(s *api.StackedVerifySession) stackedSessionJSON {
 	return stackedSessionJSON{
 		sessionRef: newSessionRef(s.RunbookNumber, s.URL),
+		Title:      s.Title,
 		State:      s.State,
 		Version:    s.Version,
 		Members:    newMembersJSON(s.Members),

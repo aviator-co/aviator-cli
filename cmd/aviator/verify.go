@@ -276,7 +276,7 @@ func init() {
 	f := verifyCmd.Flags()
 	f.StringVar(&verifyFlags.Repo, "repo", "", "GitHub repo as owner/repo")
 	f.StringVar(&verifyFlags.Intent, "intent", "", "short description of the change to verify")
-	f.StringVar(&verifyFlags.Title, "title", "", "short title for the review, shown in the app; without it, the intent (submit mode only)")
+	f.StringVar(&verifyFlags.Title, "title", "", "short title for the review, shown in the app; without it, the review follows its PR's title (submit mode only)")
 	f.StringVar(&verifyFlags.WorkingBranch, "working-branch", "", "branch the work lives on (optional)")
 	f.StringVar(&verifyFlags.TargetBranch, "target-branch", "", "base branch to verify against (defaults to the repo default)")
 	f.StringVar(&verifyFlags.Spec, "spec", "", "path to an optional spec file")
@@ -305,6 +305,7 @@ type verifySubmitJSON struct {
 	WorkingBranch     string  `json:"working_branch"`
 	TargetBranch      string  `json:"target_branch"`
 	CriteriaCount     int     `json:"criteria_count"`
+	Title             *string `json:"title"`
 	PreviewConfigName *string `json:"preview_config_name"`
 	Draft             bool    `json:"draft"`
 }
@@ -315,6 +316,7 @@ func newVerifySubmitJSON(resp *api.SubmitVerifyResponse) verifySubmitJSON {
 		WorkingBranch:     resp.WorkingBranch,
 		TargetBranch:      resp.TargetBranch,
 		CriteriaCount:     len(resp.AcceptanceCriteria),
+		Title:             resp.Title,
 		PreviewConfigName: resp.PreviewConfigName,
 		Draft:             resp.Draft,
 	}

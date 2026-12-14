@@ -25,8 +25,9 @@ var editCmd = &cobra.Command{
 	Long: "Update a session's intent or title, replace its acceptance criteria, or\n" +
 		"switch the preview config its runs use (--preview), in any combination.\n" +
 		"\n" +
-		"A review keeps its title through intent edits and added or removed PRs;\n" +
-		"only --title changes it.\n" +
+		"A title set with --title or renamed in the app stays through intent edits\n" +
+		"and added or removed PRs. Without one, a review is titled after its PR, or\n" +
+		"its intent when it holds several, and follows them.\n" +
 		"\n" +
 		"A preview config choice sticks until changed. Going back to the repo\n" +
 		"default means passing that config's name.\n" +
@@ -105,6 +106,7 @@ func init() {
 type editJSON struct {
 	sessionRef
 	Intent            string  `json:"intent"`
+	Title             *string `json:"title"`
 	Version           *int    `json:"version"`
 	PreviewConfigName *string `json:"preview_config_name"`
 }
@@ -113,6 +115,7 @@ func newEditJSON(resp *api.VerifySession) editJSON {
 	return editJSON{
 		sessionRef:        newSessionRef(resp.RunbookNumber, resp.URL),
 		Intent:            resp.Intent,
+		Title:             resp.Title,
 		Version:           resp.Version,
 		PreviewConfigName: resp.PreviewConfigName,
 	}

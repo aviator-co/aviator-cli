@@ -169,7 +169,7 @@ The CLI targets endpoints in the `mergeit` backend:
   `url`, `title`, `version`, and `preview_config_name`. Starts no run.
   `title` (`--title`, also on `verify`, `verify add` and `verify remove`) is
   refused blank or over 120 characters. A backend without titles drops it, so
-  the CLI warns when the returned `title` doesn't match what it sent.
+  the CLI warns when the response has no `title`.
 - `POST /api/v1/verify/<n>/runs` — `{evaluator_only?, force?,
   preview_config_name?, regenerate_feedback?}`. Triggers a verification run,
   deduplicated against an equivalent run unless `force`, `regenerate_feedback`,
