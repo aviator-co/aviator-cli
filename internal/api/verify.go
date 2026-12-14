@@ -22,6 +22,7 @@ type SubmitVerifyRequest struct {
 type SubmitVerifyResponse struct {
 	RunbookNumber      int      `json:"runbook_number"`
 	URL                string   `json:"url"`
+	Title              *string  `json:"title"`
 	WorkingBranch      string   `json:"working_branch"`
 	TargetBranch       string   `json:"target_branch"`
 	AcceptanceCriteria []string `json:"acceptance_criteria"`

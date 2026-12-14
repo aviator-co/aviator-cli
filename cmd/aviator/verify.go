@@ -180,6 +180,7 @@ func runVerifySubmit(cmd *cobra.Command) error {
 		fmt.Fprintf(os.Stderr, "%s %s\n", colors.Warning("warning:"), noWorkingBranchWarning)
 	}
 	warnPreviewNotApplied(verifyFlags.Preview, resp.PreviewConfigName)
+	warnTitleNotApplied(title, resp.Title)
 	if verifyFlags.JSON {
 		return printJSON(newVerifySubmitJSON(resp))
 	}

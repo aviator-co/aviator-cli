@@ -145,7 +145,8 @@ The CLI targets endpoints in the `mergeit` backend:
 - `POST /api/v1/verify` — `{repository:{org,name}, intent, title?,
   acceptance_criteria, working_branch?, target_branch?, spec_file?,
   preview_config_name?, scenario_guidance?}`. Creates a verify-only runbook session, owned by the
-  caller, seeded with the criteria. `preview_config_name` (`--preview`) names
+  caller, seeded with the criteria. Returns the session with its `title`.
+  `preview_config_name` (`--preview`) names
   one of the repo's preview configs; unknown names are a 400 `invalid-input`.
   `scenario_guidance` (`--scenario-guidance`) is held on the session and read
   by the prepass until the session's first scenarios are written. The backend
