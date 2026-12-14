@@ -172,6 +172,38 @@ func warnPreviewNotApplied(sent string, got *string) {
 	}
 }
 
+// titleFlag is --title trimmed, refusing one that was passed but is blank.
+func titleFlag(cmd *cobra.Command, raw string) (string, error) {
+	title := strings.TrimSpace(raw)
+	if cmd.Flags().Changed("title") && title == "" {
+		return "", errors.New("--title can't be blank")
+	}
+	return title, nil
+}
+
+// titleNotAppliedWarning explains a --title the server didn't save, or "" when
+// it did. Backends that predate review titles ignore the field and leave title
+// out of the response.
+func titleNotAppliedWarning(sent string, got *string) string {
+	switch {
+	case sent == "":
+		return ""
+	case got == nil:
+		return fmt.Sprintf("the server didn't confirm title %q; it may not support review titles yet", sent)
+	case *got != sent:
+		return fmt.Sprintf("asked for title %q, but the review is titled %q", sent, *got)
+	}
+	return ""
+}
+
+// warnTitleNotApplied prints titleNotAppliedWarning to stderr, so --json output
+// on stdout stays a clean object.
+func warnTitleNotApplied(sent string, got *string) {
+	if msg := titleNotAppliedWarning(sent, got); msg != "" {
+		fmt.Fprintf(os.Stderr, "%s %s\n", colors.Warning("warning:"), msg)
+	}
+}
+
 const scenarioSourceExternal = "external"
 
 // readPayloadFile reads a request body file, or stdin for -, unparsed, for

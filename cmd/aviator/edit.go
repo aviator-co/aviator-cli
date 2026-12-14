@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"strings"
 
 	"emperror.dev/errors"
 	"github.com/aviator-co/aviator-cli/internal/api"
@@ -26,9 +25,8 @@ var editCmd = &cobra.Command{
 	Long: "Update a session's intent or title, replace its acceptance criteria, or\n" +
 		"switch the preview config its runs use (--preview), in any combination.\n" +
 		"\n" +
-		"A review with one PR is titled after that PR. A review with several\n" +
-		"keeps its title through intent edits and added or removed PRs; only\n" +
-		"--title changes it.\n" +
+		"A review keeps its title through intent edits and added or removed PRs;\n" +
+		"only --title changes it.\n" +
 		"\n" +
 		"A preview config choice sticks until changed. Going back to the repo\n" +
 		"default means passing that config's name.\n" +
@@ -49,9 +47,9 @@ var editCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		title := strings.TrimSpace(editFlags.Title)
-		if cmd.Flags().Changed("title") && title == "" {
-			return errors.New("--title can't be blank")
+		title, err := titleFlag(cmd, editFlags.Title)
+		if err != nil {
+			return err
 		}
 		if editFlags.Intent == "" && title == "" && len(criteria) == 0 && editFlags.Preview == "" {
 			return errors.New("pass --intent, --title, --criteria (or --criteria-file), or --preview")
@@ -75,6 +73,7 @@ var editCmd = &cobra.Command{
 			return err
 		}
 		warnPreviewNotApplied(editFlags.Preview, resp.PreviewConfigName)
+		warnTitleNotApplied(title, resp.Title)
 		if editFlags.JSON {
 			return printJSON(newEditJSON(resp))
 		}
@@ -95,7 +94,7 @@ func init() {
 	registerCriteriaFlags(editCmd, &editFlags.Criteria, &editFlags.CriteriaFile)
 	f := editCmd.Flags()
 	f.StringVar(&editFlags.Intent, "intent", "", "new intent for the session")
-	f.StringVar(&editFlags.Title, "title", "", "short title for the review, shown in the app; a review with one PR shows that PR's title")
+	f.StringVar(&editFlags.Title, "title", "", "new short title for the review, shown in the app")
 	f.IntVar(&editFlags.ExpectedVersion, "expected-version", 0,
 		"session version you expect to be editing (required with --criteria; guards against stale edits)")
 	f.StringVar(&editFlags.Preview, "preview", "",

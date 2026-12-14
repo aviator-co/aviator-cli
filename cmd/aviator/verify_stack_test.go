@@ -172,6 +172,7 @@ func runRemove(t *testing.T) (*[]string, error) {
 			CriteriaFile    string
 			ExpectedVersion int
 			Intent          string
+			Title           string
 			JSON            bool
 		}{}
 		verifyRemoveCmd.Flags().VisitAll(func(f *pflag.Flag) { f.Changed = false })

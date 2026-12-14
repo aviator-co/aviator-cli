@@ -28,6 +28,7 @@ type AddVerifyPRRequest struct {
 	Criteria    []string `json:"criteria"`
 	BaseVersion int      `json:"base_version"`
 	Intent      string   `json:"intent,omitempty"`
+	Title       string   `json:"title,omitempty"`
 }
 
 // AddVerifyPR adds PRs to a stacked session, draft or ready.
@@ -60,6 +61,7 @@ type RemoveVerifyPRsRequest struct {
 	Criteria    []string `json:"criteria"`
 	BaseVersion int      `json:"base_version"`
 	Intent      string   `json:"intent,omitempty"`
+	Title       string   `json:"title,omitempty"`
 }
 
 // RemoveVerifyPRs takes PRs out of a stacked session, which stays open.

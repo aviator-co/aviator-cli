@@ -24,6 +24,7 @@ type VerifySession struct {
 	TargetBranch       string   `json:"target_branch"`
 	AcceptanceCriteria []string `json:"acceptance_criteria"`
 	Intent             string   `json:"intent"`
+	Title              *string  `json:"title"`
 	Version            *int     `json:"version"`
 	PreviewConfigName  *string  `json:"preview_config_name"`
 }
