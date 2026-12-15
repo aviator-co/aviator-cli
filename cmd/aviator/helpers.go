@@ -181,24 +181,6 @@ func titleFlag(cmd *cobra.Command, raw string) (string, error) {
 	return title, nil
 }
 
-// titleNotAppliedWarning explains a --title the server didn't save, or "" when
-// it did. Backends that predate review titles ignore the field and leave title
-// out of the response; newer ones save it or refuse the request.
-func titleNotAppliedWarning(sent string, got *string) string {
-	if sent == "" || got != nil {
-		return ""
-	}
-	return fmt.Sprintf("the server didn't confirm title %q; it may not support review titles yet", sent)
-}
-
-// warnTitleNotApplied prints titleNotAppliedWarning to stderr, so --json output
-// on stdout stays a clean object.
-func warnTitleNotApplied(sent string, got *string) {
-	if msg := titleNotAppliedWarning(sent, got); msg != "" {
-		fmt.Fprintf(os.Stderr, "%s %s\n", colors.Warning("warning:"), msg)
-	}
-}
-
 const scenarioSourceExternal = "external"
 
 // readPayloadFile reads a request body file, or stdin for -, unparsed, for

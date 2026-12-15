@@ -103,7 +103,6 @@ func runVerifyAdd(cmd *cobra.Command, arg string) error {
 	if err != nil {
 		return stackedVerifyError(err, runbookNumber, f.ExpectedVersion)
 	}
-	warnTitleNotApplied(title, resp.Title)
 	if f.JSON {
 		return printJSON(newStackedSessionJSON(resp))
 	}
@@ -168,7 +167,6 @@ func runVerifyAddNew(cmd *cobra.Command) error {
 	if err != nil {
 		return stackedVerifyError(err, 0, 0)
 	}
-	warnTitleNotApplied(title, resp.Title)
 	if f.JSON {
 		return printJSON(newStackedSessionJSON(resp))
 	}
@@ -246,7 +244,6 @@ var verifyRemoveCmd = &cobra.Command{
 			// No base version: the PRs may already be out, so a retry hint would mislead.
 			return stackedVerifyError(err, runbookNumber, 0)
 		}
-		warnTitleNotApplied(title, resp.Title)
 		if f.JSON {
 			return printJSON(newStackedSessionJSON(resp))
 		}

@@ -168,8 +168,7 @@ The CLI targets endpoints in the `mergeit` backend:
   `stale-runbook-version` when it's behind). Returns the session with its
   `url`, `title`, `version`, and `preview_config_name`. Starts no run.
   `title` (`--title`, also on `verify`, `verify add` and `verify remove`) is
-  refused blank or over 120 characters. A backend without titles drops it, so
-  the CLI warns when the response has no `title`.
+  refused blank or over 120 characters.
 - `POST /api/v1/verify/<n>/runs` — `{evaluator_only?, force?,
   preview_config_name?, regenerate_feedback?}`. Triggers a verification run,
   deduplicated against an equivalent run unless `force`, `regenerate_feedback`,
@@ -216,8 +215,7 @@ The CLI targets endpoints in the `mergeit` backend:
   `--run` the CLI reads the detail first and asks for
   `waiting_submission.run_id` when there is one, else `latest`.
 - `GET /api/v1/runbook/<n>/detail` — `?fields=` picks the field groups.
-  `title` is the review's title; an older server doesn't send it, so `show`
-  prints no Title line and its JSON has `title: null`.
+  `title` is the review's title.
   `waiting_submission` (`{run_id, commit_sha, submitted_at, complete}`, or
   null) is evidence submitted since the latest run that no run has started. It
   only comes back with the `acceptance_criteria` group, which `aviator results`

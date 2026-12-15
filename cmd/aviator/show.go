@@ -261,8 +261,7 @@ type showJSON struct {
 	sessionRef
 	Version *int `json:"version"`
 	// TODO: drop once the verify-submit skill reads version instead.
-	RunbookVersion *int `json:"runbook_version"`
-	// Title is null from a server too old to send it.
+	RunbookVersion     *int              `json:"runbook_version"`
 	Title              *string           `json:"title"`
 	Intent             string            `json:"intent"`
 	WorkingBranch      string            `json:"working_branch"`

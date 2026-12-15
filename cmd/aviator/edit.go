@@ -74,7 +74,6 @@ var editCmd = &cobra.Command{
 			return err
 		}
 		warnPreviewNotApplied(editFlags.Preview, resp.PreviewConfigName)
-		warnTitleNotApplied(title, resp.Title)
 		if editFlags.JSON {
 			return printJSON(newEditJSON(resp))
 		}
