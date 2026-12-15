@@ -11,6 +11,7 @@ import (
 
 var editFlags struct {
 	Intent          string
+	Title           string
 	Criteria        []string
 	CriteriaFile    string
 	ExpectedVersion int
@@ -20,9 +21,13 @@ var editFlags struct {
 
 var editCmd = &cobra.Command{
 	Use:   "edit <id>",
-	Short: "Update a review or runbook session's intent, acceptance criteria, or preview config (e.g. aviator edit r/123)",
-	Long: "Update a session's intent, replace its acceptance criteria, or switch the\n" +
-		"preview config its runs use (--preview), in any combination.\n" +
+	Short: "Update a review or runbook session's intent, title, acceptance criteria, or preview config (e.g. aviator edit r/123)",
+	Long: "Update a session's intent or title, replace its acceptance criteria, or\n" +
+		"switch the preview config its runs use (--preview), in any combination.\n" +
+		"\n" +
+		"A title set with --title or renamed in the app stays through intent edits\n" +
+		"and added or removed PRs. Without one, a review is titled after its PR, or\n" +
+		"its intent when it holds several, and follows them.\n" +
 		"\n" +
 		"A preview config choice sticks until changed. Going back to the repo\n" +
 		"default means passing that config's name.\n" +
@@ -43,8 +48,12 @@ var editCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		if editFlags.Intent == "" && len(criteria) == 0 && editFlags.Preview == "" {
-			return errors.New("pass --intent, --criteria (or --criteria-file), or --preview")
+		title, err := titleFlag(cmd, editFlags.Title)
+		if err != nil {
+			return err
+		}
+		if editFlags.Intent == "" && title == "" && len(criteria) == 0 && editFlags.Preview == "" {
+			return errors.New("pass --intent, --title, --criteria (or --criteria-file), or --preview")
 		}
 		if len(criteria) > 0 && !cmd.Flags().Changed("expected-version") {
 			return errors.New("--expected-version is required when replacing criteria")
@@ -56,6 +65,7 @@ var editCmd = &cobra.Command{
 		}
 		resp, err := client.EditVerify(cmd.Context(), runbookNumber, api.EditVerifyRequest{
 			Intent:             editFlags.Intent,
+			Title:              title,
 			AcceptanceCriteria: criteria,
 			ExpectedVersion:    editFlags.ExpectedVersion,
 			PreviewConfigName:  editFlags.Preview,
@@ -84,6 +94,7 @@ func init() {
 	registerCriteriaFlags(editCmd, &editFlags.Criteria, &editFlags.CriteriaFile)
 	f := editCmd.Flags()
 	f.StringVar(&editFlags.Intent, "intent", "", "new intent for the session")
+	f.StringVar(&editFlags.Title, "title", "", "new short title for the review, shown in the app")
 	f.IntVar(&editFlags.ExpectedVersion, "expected-version", 0,
 		"session version you expect to be editing (required with --criteria; guards against stale edits)")
 	f.StringVar(&editFlags.Preview, "preview", "",
@@ -94,6 +105,7 @@ func init() {
 type editJSON struct {
 	sessionRef
 	Intent            string  `json:"intent"`
+	Title             *string `json:"title"`
 	Version           *int    `json:"version"`
 	PreviewConfigName *string `json:"preview_config_name"`
 }
@@ -102,6 +114,7 @@ func newEditJSON(resp *api.VerifySession) editJSON {
 	return editJSON{
 		sessionRef:        newSessionRef(resp.RunbookNumber, resp.URL),
 		Intent:            resp.Intent,
+		Title:             resp.Title,
 		Version:           resp.Version,
 		PreviewConfigName: resp.PreviewConfigName,
 	}

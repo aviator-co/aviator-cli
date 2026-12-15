@@ -13,6 +13,7 @@ func TestEditJSON(t *testing.T) {
 		RunbookNumber:     123,
 		URL:               "https://app.aviator.co/r/123",
 		Intent:            "new intent",
+		Title:             ptr("Short title"),
 		Version:           &version,
 		PreviewConfigName: &preview,
 	}))
@@ -20,6 +21,7 @@ func TestEditJSON(t *testing.T) {
 		"id":                  "r/123",
 		"url":                 "https://app.aviator.co/r/123",
 		"intent":              "new intent",
+		"title":               "Short title",
 		"version":             float64(5),
 		"preview_config_name": "docs",
 	})

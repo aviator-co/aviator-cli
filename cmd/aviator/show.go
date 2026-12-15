@@ -91,6 +91,9 @@ func formatRunbookDetail(d *api.RunbookDetail, runs []api.VerificationRun, moreR
 		fmt.Fprintf(&b, "  Split from: %s\n", formatRunbookID(*d.SplitFrom))
 	}
 
+	if title := deref(d.Title); title != "" {
+		fmt.Fprintf(&b, "  Title: %s\n", title)
+	}
 	if intent := deref(d.Intent); intent != "" {
 		fmt.Fprintf(&b, "  Intent: %s\n", intent)
 	}
@@ -259,6 +262,7 @@ type showJSON struct {
 	Version *int `json:"version"`
 	// TODO: drop once the verify-submit skill reads version instead.
 	RunbookVersion     *int              `json:"runbook_version"`
+	Title              *string           `json:"title"`
 	Intent             string            `json:"intent"`
 	WorkingBranch      string            `json:"working_branch"`
 	TargetBranch       string            `json:"target_branch"`
@@ -298,6 +302,7 @@ func newShowJSON(d *api.RunbookDetail, runs []api.VerificationRun, moreRuns bool
 		sessionRef:         newSessionRef(d.RunbookNumber, d.URL),
 		Version:            d.RunbookVersion,
 		RunbookVersion:     d.RunbookVersion,
+		Title:              d.Title,
 		Intent:             deref(d.Intent),
 		PullRequests:       make([]pullRequestJSON, 0, len(d.PullRequests)),
 		SpecFiles:          make([]string, 0, len(d.SpecFiles)),
