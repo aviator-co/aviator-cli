@@ -32,6 +32,9 @@ var commentsApplyCmd = &cobra.Command{
 		"    {\"anchor\": {\"type\": \"criterion\", \"stable_key\": \"3f2a...\"},\n" +
 		"     \"author\": {\"role\": \"coding_agent\", \"model\": \"claude-fable-5-1\", \"harness\": \"claude-code\"},\n" +
 		"     \"comments\": [{\"body\": \"why this criterion can't pass yet\"}]},\n" +
+		"    {\"anchor\": {\"type\": \"line\", \"pr_number\": 12, \"path\": \"src/app.py\",\n" +
+		"                \"line\": 42, \"commit_sha\": \"9f1c...\"},\n" +
+		"     \"author\": {\"role\": \"review_agent\"}, \"comments\": [{\"body\": \"this can be null\"}]},\n" +
 		"    {\"id\": \"av_12\", \"author\": {\"role\": \"person\"},\n" +
 		"     \"comments\": [{\"body\": \"a reply\"}, {\"id\": \"av_14\", \"body\": \"an edited comment\"}],\n" +
 		"     \"resolved\": true},\n" +
@@ -45,6 +48,12 @@ var commentsApplyCmd = &cobra.Command{
 		"takes: a criterion's stable_key or baseline_invariant_id, scenario_id,\n" +
 		"scenario_step_id, or evidence_id; intent takes none.\n" +
 		"\n" +
+		"A line anchor comments on a line of a pull request's diff, on GitHub as\n" +
+		"you. commit_sha is the head commit of that diff. A removed line also takes\n" +
+		"side: left and base_sha, the base commit GitHub gives for the pull request\n" +
+		"(baseRefOid), not a local merge base. The item takes one comment and no\n" +
+		"resolved. Aviator keeps the author; GitHub is never told it.\n" +
+		"\n" +
 		"An item with an id changes the thread holding that comment, which can be\n" +
 		"any of its comments. A comment without an id is a reply; one with an id\n" +
 		"edits that comment of the thread and has only id and body. resolved:\n" +
@@ -56,8 +65,9 @@ var commentsApplyCmd = &cobra.Command{
 		"(fixed, intended, accepted_risk, follow_up, withdrawn, decided) and\n" +
 		"resolution instead.\n" +
 		"\n" +
-		"A GitHub thread (gh_ ids) takes one reply and resolved, nothing else, and\n" +
-		"both post to GitHub as you, so your GitHub account must be connected to\n" +
+		"A GitHub thread (gh_ ids) takes one reply, its author, and resolved,\n" +
+		"nothing else. The reply and resolved go to GitHub as you, as a line\n" +
+		"comment does, so your GitHub account must be connected to\n" +
 		"Aviator. resolved goes first and stays if the reply then fails. A\n" +
 		"conversation comment can't be resolved, and a reply to one starts a\n" +
 		"new thread. At most 10 GitHub items go in one batch. An item\n" +
