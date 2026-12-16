@@ -195,6 +195,7 @@ aviator dismiss r/123 --criteria-json \
   '[{"stable_key": "<key>", "action": "waive", "justification": "..."}]'
 aviator dismiss r/123 --criteria-json \
   '[{"baseline_invariant_id": 42, "category": "accepted_risk", "justification": "..."}]'
+aviator cancel r/123                               # stop the verification run in progress
 ```
 
 ### Record decisions
