@@ -26,6 +26,7 @@ cmd/aviator/        # CLI entry point + commands (one file per command)
   results.go        # `aviator results` -> runbook step results
   edit.go           # `aviator edit`    -> PATCH intent / acceptance criteria
   dismiss.go        # `aviator dismiss` -> delete or waive task criteria, waive invariants
+  cancel.go         # `aviator cancel`  -> POST /api/v1/verify/<n>/cancel
   scenarios.go      # `aviator scenarios` -> scenario runs + evidence of a verification run
   evidence.go       # `aviator evidence`  -> signed URL / download of one evidence file
   evidence_submit.go  # `aviator evidence submit` -> manifest + file uploads from the user's own run
@@ -205,6 +206,11 @@ The CLI targets endpoints in the `mergeit` backend:
   {baseline_invariant_id, category, justification}]}`. Deletes or waives task
   criteria and waives invariants; the handles come from the detail endpoint.
   Starts no run.
+- `POST /api/v1/verify/<n>/cancel` — `{}`. Cancels the session's newest
+  in-flight run, as the web app's Cancel button does, and returns
+  `runbook_number`, `url`, `run_id` and `run_status`. 404 `no-active-run`
+  when nothing is running; 409 `run-not-cancellable` when the run finished
+  first.
 - `GET /api/v1/verify/<n>/runs` — `?page=&per_page=`. The session's
   verification runs, newest first, for the run list in `aviator show`.
 - `GET /api/v1/verify/<n>/runs/<run_id>` — one run with its verdicts on the review's
@@ -326,7 +332,7 @@ The CLI targets endpoints in the `mergeit` backend:
   `paths` follow .gitignore rules, as `paths` in verify.yml do, through
   go-git's `plumbing/format/gitignore`.
 
-`POST` and `PATCH /api/v1/verify`, dismissals, and the listing are gated on
+`POST` and `PATCH /api/v1/verify`, dismissals, cancel, and the listing are gated on
 `role="user"`: an account-scoped API token resolves to no role and gets a 403,
 so they need a user token or an `aviator login` session.
 
