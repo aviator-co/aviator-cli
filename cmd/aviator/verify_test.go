@@ -43,6 +43,7 @@ func TestVerifySubmitJSON(t *testing.T) {
 		WorkingBranch:      "feature",
 		TargetBranch:       "main",
 		AcceptanceCriteria: []string{"one", "two"},
+		Title:              ptr("Short title"),
 		PreviewConfigName:  ptr("docs"),
 	}))
 	assertJSONFields(t, got, map[string]any{
@@ -51,6 +52,7 @@ func TestVerifySubmitJSON(t *testing.T) {
 		"working_branch":      "feature",
 		"target_branch":       "main",
 		"criteria_count":      float64(2),
+		"title":               "Short title",
 		"preview_config_name": "docs",
 		"draft":               false,
 	})
@@ -69,6 +71,7 @@ func TestVerifySubmitJSONKeepsEmptyFields(t *testing.T) {
 		"working_branch":      "",
 		"target_branch":       "",
 		"criteria_count":      float64(0),
+		"title":               nil,
 		"preview_config_name": nil,
 		"draft":               false,
 	})

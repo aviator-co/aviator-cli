@@ -119,6 +119,9 @@ runs instead of the repo default. It works on `aviator verify r/123` and
 `aviator edit r/123` too, and sticks: later runs on the session, automatic ones
 included, keep using it until it's changed again.
 
+`--title "<short title>"` names the review in the app, like a PR title (120
+characters at most). `aviator edit r/123 --title "..."` renames it later.
+
 `--scenario-guidance "<note>"` tells Verify how to check the change (say, which
 seeded user to log in as). It's read when the session's first scenarios are
 written, normally on its first run, and can't be changed or read back after.
@@ -189,6 +192,7 @@ aviator scenarios r/123 --run 887   # the same for an earlier run
 aviator evidence 4567 -o trace.json   # download one evidence file, e.g. a run trace
 aviator edit r/123 --expected-version 4 --criteria "..."
 aviator edit r/123 --intent "..."
+aviator edit r/123 --title "..."                   # rename the review
 aviator edit r/123 --preview docs                  # switch preview config, no run
 aviator dismiss r/123 --key <key>                  # delete a task criterion
 aviator dismiss r/123 --criteria-json \

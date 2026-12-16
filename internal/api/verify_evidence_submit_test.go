@@ -23,7 +23,8 @@ func TestSubmitEvidenceManifest(t *testing.T) {
 		w.WriteHeader(http.StatusCreated)
 		_, _ = w.Write([]byte(`{"runbook_number":123,"commit_sha":"4f2c9e1a","upload_url_ttl_seconds":900,` +
 			`"scenarios":[{"id":7,"scenario_run_id":70,"steps":[{"id":1,"evidence":[]},` +
-			`{"id":2,"evidence":[{"id":900,"upload_url":"https://bucket/900","content_type":"image/png"}]}]}]}`))
+			`{"id":2,"evidence":[{"id":900,"upload_url":"https://bucket/900","content_type":"image/png",` +
+			`"upload_headers":{"x-ms-blob-type":"BlockBlob"}}]}]}]}`))
 	}))
 	defer srv.Close()
 
@@ -47,6 +48,9 @@ func TestSubmitEvidenceManifest(t *testing.T) {
 	}
 	if resp.Scenarios[0].ScenarioRunID != 70 || resp.Scenarios[0].Steps[1].Evidence[0].ID != 900 {
 		t.Errorf("resp = %+v", resp)
+	}
+	if got := resp.Scenarios[0].Steps[1].Evidence[0].UploadHeaders["x-ms-blob-type"]; got != "BlockBlob" {
+		t.Errorf("x-ms-blob-type = %q", got)
 	}
 }
 
@@ -81,6 +85,9 @@ func TestUploadEvidenceFile(t *testing.T) {
 		if r.Method != http.MethodPut || r.Header.Get("Content-Type") != "image/png" {
 			t.Errorf("%s %s content-type=%q", r.Method, r.URL.Path, r.Header.Get("Content-Type"))
 		}
+		if got := r.Header.Get("X-Ms-Blob-Type"); got != "BlockBlob" {
+			t.Errorf("x-ms-blob-type = %q", got)
+		}
 		if r.Header.Get("Authorization") != "" {
 			t.Errorf("bearer token sent to storage")
 		}
@@ -93,6 +100,7 @@ func TestUploadEvidenceFile(t *testing.T) {
 
 	err := newTestClient(srv).UploadEvidenceFile(context.Background(), UploadSlot{
 		ID: 900, UploadURL: srv.URL + "/900", ContentType: "image/png",
+		UploadHeaders: map[string]string{"x-ms-blob-type": "BlockBlob"},
 	}, path)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)

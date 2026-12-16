@@ -143,10 +143,11 @@ Equivalent raw commands: `go build ./...`, `go test --vet=all ./...`,
 
 The CLI targets endpoints in the `mergeit` backend:
 
-- `POST /api/v1/verify` — `{repository:{org,name}, intent, acceptance_criteria,
-  working_branch?, target_branch?, spec_file?, preview_config_name?,
-  scenario_guidance?}`. Creates a verify-only runbook session, owned by the
-  caller, seeded with the criteria. `preview_config_name` (`--preview`) names
+- `POST /api/v1/verify` — `{repository:{org,name}, intent, title?,
+  acceptance_criteria, working_branch?, target_branch?, spec_file?,
+  preview_config_name?, scenario_guidance?}`. Creates a verify-only runbook session, owned by the
+  caller, seeded with the criteria. Returns the session with its `title`.
+  `preview_config_name` (`--preview`) names
   one of the repo's preview configs; unknown names are a 400 `invalid-input`.
   `scenario_guidance` (`--scenario-guidance`) is held on the session and read
   by the prepass until the session's first scenarios are written. The backend
@@ -162,11 +163,13 @@ The CLI targets endpoints in the `mergeit` backend:
   `?org=&repo=&working_branch=&pr_number=&all_users=&status=&page=&per_page=`.
   Lists sessions in a repo, newest first, for `aviator sessions`: the caller's,
   or everyone's in the account with `all_users=true`, which `--pr` always sends.
-- `PATCH /api/v1/verify/<n>` — `{intent?, acceptance_criteria?,
-  expected_version?, preview_config_name?}`, at least one of intent, criteria,
-  or preview config; `expected_version` is required with criteria (409
+- `PATCH /api/v1/verify/<n>` — `{intent?, title?, acceptance_criteria?,
+  expected_version?, preview_config_name?}`, at least one of intent, title,
+  criteria, or preview config; `expected_version` is required with criteria (409
   `stale-runbook-version` when it's behind). Returns the session with its
-  `url`, `version`, and `preview_config_name`. Starts no run.
+  `url`, `title`, `version`, and `preview_config_name`. Starts no run.
+  `title` (`--title`, also on `verify`, `verify add` and `verify remove`) is
+  refused blank or over 120 characters.
 - `POST /api/v1/verify/<n>/runs` — `{evaluator_only?, force?,
   preview_config_name?, regenerate_feedback?}`. Triggers a verification run,
   deduplicated against an equivalent run unless `force`, `regenerate_feedback`,
@@ -182,16 +185,16 @@ The CLI targets endpoints in the `mergeit` backend:
 - Stacked Verify, behind a per-user allowlist, so its commands and
   `--draft` are `Hidden: true`. `POST /api/v1/verify` takes `draft: true`;
   a draft never runs (409 `session-draft`). `POST /api/v1/verify/<n>/prs`
-  takes `{pr_numbers, criteria, base_version, intent?}`, `criteria` being the
+  takes `{pr_numbers, criteria, base_version, intent?, title?}`, `criteria` being the
   full list for every member (409 `stale-runbook-version` when `base_version` is
   behind); on a ready session it starts no run, cancels running ones and holds
   every PR's check. `POST /<n>/ready` takes `{}`, makes the draft active, and
   starts no run (PR events start them). `POST /<n>/draft` takes `{}` and moves
   a ready session back to draft (409 `already-draft`). `POST /<n>/prs/remove`
-  takes `{pr_numbers, criteria, base_version, intent?}`, `criteria` being the
+  takes `{pr_numbers, criteria, base_version, intent?, title?}`, `criteria` being the
   full list for the PRs that stay; the session stays open (draft or ready).
   `POST /api/v1/verify/stack` takes `{repository:{org,name}, pr_numbers, intent,
-  criteria, from_runbook_number?}` and opens a ready session holding those
+  title?, criteria, from_runbook_number?}` and opens a ready session holding those
   PRs (`from_runbook_number` links the session they were removed from). All
   of them return the session with `state` and `members` (`[{pr_number,
   position, head_sha}]`) and refuse a broken stack with 400 `stack-invalid`
@@ -218,6 +221,7 @@ The CLI targets endpoints in the `mergeit` backend:
   `--run` the CLI reads the detail first and asks for
   `waiting_submission.run_id` when there is one, else `latest`.
 - `GET /api/v1/runbook/<n>/detail` — `?fields=` picks the field groups.
+  `title` is the review's title.
   `waiting_submission` (`{run_id, commit_sha, submitted_at, complete}`, or
   null) is evidence submitted since the latest run that no run has started. It
   only comes back with the `acceptance_criteria` group, which `aviator results`
@@ -227,13 +231,14 @@ The CLI targets endpoints in the `mergeit` backend:
   criteria?, steps: [{text, evidence?: [{type, label, content_type,
   size_bytes, sha256}]}]}]}`. Replaces the session's submitted scenarios and
   returns one upload slot per evidence file (`id`, `upload_url`,
-  `content_type`, `already_uploaded`), in manifest order. The on-disk manifest
-  has a `file` path per evidence entry instead; the CLI fills in content type,
-  size and sha256, and rejects keys it doesn't know. Each file is a plain PUT
-  to its `upload_url` with the declared content type, no bearer token and no
+  `upload_headers`, `content_type`, `already_uploaded`), in manifest order. The
+  on-disk manifest has a `file` path per evidence entry instead; the CLI fills
+  in content type, size and sha256, and rejects keys it doesn't know. Each file
+  is a plain PUT to its `upload_url` with the declared content type and the
+  slot's `upload_headers` (which older servers omit), no bearer token and no
   overall timeout, only a cap on the wait for storage's response.
-  `started_run_id` is set when every file was already
-  uploaded and a run started.
+  `started_run_id` is set when every file was already uploaded and a run
+  started.
 - `POST /api/v1/verify/<n>/evidence/complete` — `{evidence_ids}`. Confirms
   uploads and answers `uploaded_evidence_ids`, `missing_evidence_ids`,
   `rejected_evidence_ids`, `unknown_evidence_ids`,

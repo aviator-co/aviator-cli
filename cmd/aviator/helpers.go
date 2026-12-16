@@ -172,6 +172,15 @@ func warnPreviewNotApplied(sent string, got *string) {
 	}
 }
 
+// titleFlag is --title trimmed, refusing one that was passed but is blank.
+func titleFlag(cmd *cobra.Command, raw string) (string, error) {
+	title := strings.TrimSpace(raw)
+	if cmd.Flags().Changed("title") && title == "" {
+		return "", errors.New("--title can't be blank")
+	}
+	return title, nil
+}
+
 const scenarioSourceExternal = "external"
 
 // readPayloadFile reads a request body file, or stdin for -, unparsed, for

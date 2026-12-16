@@ -9,6 +9,7 @@ import (
 // is required whenever AcceptanceCriteria is sent.
 type EditVerifyRequest struct {
 	Intent             string   `json:"intent,omitempty"`
+	Title              string   `json:"title,omitempty"`
 	AcceptanceCriteria []string `json:"acceptance_criteria,omitempty"`
 	ExpectedVersion    int      `json:"expected_version,omitempty"`
 	PreviewConfigName  string   `json:"preview_config_name,omitempty"`
@@ -23,11 +24,12 @@ type VerifySession struct {
 	TargetBranch       string   `json:"target_branch"`
 	AcceptanceCriteria []string `json:"acceptance_criteria"`
 	Intent             string   `json:"intent"`
+	Title              *string  `json:"title"`
 	Version            *int     `json:"version"`
 	PreviewConfigName  *string  `json:"preview_config_name"`
 }
 
-// EditVerify updates a session's intent and/or replaces its acceptance criteria.
+// EditVerify updates a session's intent or title and/or replaces its acceptance criteria.
 func (c *Client) EditVerify(
 	ctx context.Context, runbookNumber int, req EditVerifyRequest,
 ) (*VerifySession, error) {

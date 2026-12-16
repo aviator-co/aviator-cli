@@ -19,6 +19,7 @@ var verifyAddFlags struct {
 	CriteriaFile    string
 	ExpectedVersion int
 	Intent          string
+	Title           string
 	New             bool
 	From            string
 	Repo            string
@@ -88,12 +89,16 @@ func runVerifyAdd(cmd *cobra.Command, arg string) error {
 	if len(criteria) == 0 {
 		return errors.New("--criteria-file (or --criteria) is required, with the full list for every PR")
 	}
+	title, err := titleFlag(cmd, f.Title)
+	if err != nil {
+		return err
+	}
 	client, err := api.NewClient()
 	if err != nil {
 		return err
 	}
 	resp, err := client.AddVerifyPR(cmd.Context(), runbookNumber, api.AddVerifyPRRequest{
-		PRNumbers: prs, Criteria: criteria, BaseVersion: f.ExpectedVersion, Intent: f.Intent,
+		PRNumbers: prs, Criteria: criteria, BaseVersion: f.ExpectedVersion, Intent: f.Intent, Title: title,
 	})
 	if err != nil {
 		return stackedVerifyError(err, runbookNumber, f.ExpectedVersion)
@@ -140,7 +145,13 @@ func runVerifyAddNew(cmd *cobra.Command) error {
 	if len(criteria) == 0 {
 		return errors.New("--criteria-file (or --criteria) is required, with the full list for these PRs")
 	}
-	req := api.NewStackedVerifyRequest{Repository: repo, PRNumbers: prs, Intent: intent, Criteria: criteria}
+	title, err := titleFlag(cmd, f.Title)
+	if err != nil {
+		return err
+	}
+	req := api.NewStackedVerifyRequest{
+		Repository: repo, PRNumbers: prs, Intent: intent, Title: title, Criteria: criteria,
+	}
 	if f.From != "" {
 		from, err := parseRunbookID(f.From)
 		if err != nil {
@@ -172,6 +183,7 @@ var verifyRemoveFlags struct {
 	CriteriaFile    string
 	ExpectedVersion int
 	Intent          string
+	Title           string
 	JSON            bool
 }
 
@@ -213,6 +225,10 @@ var verifyRemoveCmd = &cobra.Command{
 		if len(criteria) == 0 {
 			return errors.New("--criteria-file (or --criteria) is required, with the full list for the PRs that stay")
 		}
+		title, err := titleFlag(cmd, f.Title)
+		if err != nil {
+			return err
+		}
 		client, err := api.NewClient()
 		if err != nil {
 			return err
@@ -222,6 +238,7 @@ var verifyRemoveCmd = &cobra.Command{
 			Criteria:    criteria,
 			BaseVersion: f.ExpectedVersion,
 			Intent:      f.Intent,
+			Title:       title,
 		})
 		if err != nil {
 			// No base version: the PRs may already be out, so a retry hint would mislead.
@@ -410,6 +427,7 @@ func newMembersJSON(members []api.SessionMember) []memberJSON {
 
 type stackedSessionJSON struct {
 	sessionRef
+	Title   *string      `json:"title"`
 	State   *string      `json:"state"`
 	Version *int         `json:"version"`
 	Members []memberJSON `json:"members"`
@@ -418,6 +436,7 @@ type stackedSessionJSON struct {
 func newStackedSessionJSON(s *api.StackedVerifySession) stackedSessionJSON {
 	return stackedSessionJSON{
 		sessionRef: newSessionRef(s.RunbookNumber, s.URL),
+		Title:      s.Title,
 		State:      s.State,
 		Version:    s.Version,
 		Members:    newMembersJSON(s.Members),
@@ -434,12 +453,14 @@ func init() {
 	af.BoolVar(&verifyAddFlags.New, "new", false, "open a new ready review holding the --pr PRs instead of adding to one")
 	af.StringVar(&verifyAddFlags.From, "from", "", "with --new, the review the PRs were removed from (e.g. r/42)")
 	af.StringVar(&verifyAddFlags.Repo, "repo", "", "with --new, the repository as owner/repo")
+	af.StringVar(&verifyAddFlags.Title, "title", "", "short title for the review, shown in the app; on an existing review, only when the added PRs change what it covers")
 	af.BoolVar(&verifyAddFlags.JSON, "json", false, "print the result as a single JSON object instead of the human summary")
 
 	rmf := verifyRemoveCmd.Flags()
 	registerCriteriaFlags(verifyRemoveCmd, &verifyRemoveFlags.Criteria, &verifyRemoveFlags.CriteriaFile)
 	rmf.IntSliceVar(&verifyRemoveFlags.PRs, "pr", nil, "number of a PR to remove (repeatable)")
 	rmf.StringVar(&verifyRemoveFlags.Intent, "intent", "", "new intent covering the PRs that stay")
+	rmf.StringVar(&verifyRemoveFlags.Title, "title", "", "new short title for the review, when the PRs that stay need one")
 	rmf.IntVar(&verifyRemoveFlags.ExpectedVersion, "expected-version", 0,
 		"criteria version the new list is based on, as aviator show prints it")
 	rmf.BoolVar(&verifyRemoveFlags.JSON, "json", false, "print the result as a single JSON object instead of the human summary")
