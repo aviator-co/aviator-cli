@@ -77,6 +77,9 @@ type UploadSlot struct {
 	ID          int    `json:"id"`
 	UploadURL   string `json:"upload_url"`
 	ContentType string `json:"content_type"`
+	// UploadHeaders are the headers storage requires on the upload. Absent from
+	// servers that predate the field, null when AlreadyUploaded.
+	UploadHeaders map[string]string `json:"upload_headers"`
 	// AlreadyUploaded means the session has this exact file from an earlier
 	// submission; there is no UploadURL and nothing to send.
 	AlreadyUploaded bool `json:"already_uploaded"`
@@ -157,6 +160,9 @@ func (c *Client) UploadEvidenceFile(ctx context.Context, slot UploadSlot, path s
 	}
 	req.ContentLength = info.Size()
 	req.Header.Set("Content-Type", slot.ContentType)
+	for name, value := range slot.UploadHeaders {
+		req.Header.Set(name, value)
+	}
 	resp, err := uploadClient.Do(req)
 	if err != nil {
 		return errors.Wrapf(err, "upload of %s failed", path)

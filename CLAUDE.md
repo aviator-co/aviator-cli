@@ -225,13 +225,14 @@ The CLI targets endpoints in the `mergeit` backend:
   criteria?, steps: [{text, evidence?: [{type, label, content_type,
   size_bytes, sha256}]}]}]}`. Replaces the session's submitted scenarios and
   returns one upload slot per evidence file (`id`, `upload_url`,
-  `content_type`, `already_uploaded`), in manifest order. The on-disk manifest
-  has a `file` path per evidence entry instead; the CLI fills in content type,
-  size and sha256, and rejects keys it doesn't know. Each file is a plain PUT
-  to its `upload_url` with the declared content type, no bearer token and no
+  `upload_headers`, `content_type`, `already_uploaded`), in manifest order. The
+  on-disk manifest has a `file` path per evidence entry instead; the CLI fills
+  in content type, size and sha256, and rejects keys it doesn't know. Each file
+  is a plain PUT to its `upload_url` with the declared content type and the
+  slot's `upload_headers` (which older servers omit), no bearer token and no
   overall timeout, only a cap on the wait for storage's response.
-  `started_run_id` is set when every file was already
-  uploaded and a run started.
+  `started_run_id` is set when every file was already uploaded and a run
+  started.
 - `POST /api/v1/verify/<n>/evidence/complete` — `{evidence_ids}`. Confirms
   uploads and answers `uploaded_evidence_ids`, `missing_evidence_ids`,
   `rejected_evidence_ids`, `unknown_evidence_ids`,
