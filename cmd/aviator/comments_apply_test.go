@@ -14,6 +14,10 @@ import (
 // TestCommentsApplySendsFile checks apply sends the file unchanged, so the
 // server sees the nulls and unknown keys a Go round trip drops.
 func TestCommentsApplySendsFile(t *testing.T) {
+	// An agent running the tests would be credited with the reply.
+	for _, name := range []string{"AI_AGENT", "CLAUDECODE", "CODEX_CI", "CODEX_THREAD_ID", "CURSOR_AGENT"} {
+		t.Setenv(name, "")
+	}
 	got := useTestServer(t, `{"results":[{"ok":true,"thread":`+testGithubThread+`}]}`)
 	body := `{"threads": [{"id": "gh_301", "resolved": true, "comments": [{"body": "done"}], "extra": null}]}` + "\n"
 	path := filepath.Join(t.TempDir(), "batch.json")

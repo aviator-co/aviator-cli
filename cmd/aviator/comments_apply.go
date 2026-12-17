@@ -23,10 +23,10 @@ var commentsApplyCmd = &cobra.Command{
 	Use:   "apply <id>",
 	Short: "Open, reply to, edit, and resolve comment threads from a JSON batch file",
 	Long: "Apply a batch of thread changes from a JSON file (- reads stdin). The\n" +
-		"file is sent as is and the server checks it. Each item commits on its\n" +
-		"own and the rest still apply when one fails. A failed item changes\n" +
-		"nothing, except on GitHub (see below). An item sent again applies\n" +
-		"again, so send only the failed items again.\n" +
+		"server checks the file. Each item commits on its own and the rest still\n" +
+		"apply when one fails. A failed item changes nothing, except on GitHub\n" +
+		"(see below). An item sent again applies again, so send only the failed\n" +
+		"items again.\n" +
 		"\n" +
 		"  {\"threads\": [\n" +
 		"    {\"anchor\": {\"type\": \"criterion\", \"stable_key\": \"3f2a...\"},\n" +
@@ -53,6 +53,10 @@ var commentsApplyCmd = &cobra.Command{
 		"side: left and base_sha, the base commit GitHub gives for the pull request\n" +
 		"(baseRefOid), not a local merge base. The item takes one comment and no\n" +
 		"resolved. Aviator keeps the author; GitHub is never told it.\n" +
+		"\n" +
+		"When a coding agent runs this command, a line comment or a reply on\n" +
+		"GitHub without an author is credited to it as a coding_agent. Set author\n" +
+		"to say more, or to credit someone else.\n" +
 		"\n" +
 		"An item with an id changes the thread holding that comment, which can be\n" +
 		"any of its comments. A comment without an id is a reply; one with an id\n" +
@@ -95,7 +99,7 @@ var commentsApplyCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		resp, err := client.ApplyComments(cmd.Context(), runbookNumber, body)
+		resp, err := client.ApplyComments(cmd.Context(), runbookNumber, withAgentAuthor(body))
 		if err != nil {
 			return commentsApplyError(err)
 		}
