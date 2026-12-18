@@ -141,7 +141,8 @@ var specbitsSubmitCmd = &cobra.Command{
 		"   \"author\": {\"role\": \"coding_agent\", \"model\": \"claude-fable-5-1\",\n" +
 		"              \"harness\": \"claude-code\", \"skills\": [\"go-backend\"]},\n" +
 		"   \"specbits\": [\n" +
-		"     {\"category\": \"Behavior\", \"title\": \"Webhook signature gate\",\n" +
+		"     {\"key\": \"signature-gate\",\n" +
+		"      \"category\": \"Behavior\", \"title\": \"Webhook signature gate\",\n" +
 		"      \"diagram\": \"flowchart LR\\n  hook[Webhook] --> gate[Verify signature]:::new\\n  gate --> queue[Queue]:::changed\",\n" +
 		"      \"body\": \"Requests with a bad signature get a 401 and never reach the queue.\",\n" +
 		"      \"references\": [{\"type\": \"file\", \"target\": \"src/webhooks/gate.py:40-48\"}],\n" +
@@ -167,6 +168,12 @@ var specbitsSubmitCmd = &cobra.Command{
 		"list specbits. An older server may still call an entry an artifact and\n" +
 		"the list artifacts.\n" +
 		"\n" +
+		"  key         optional, up to 100 characters, unique in the file: your\n" +
+		"              own name for the specbit. Keep it the same on every\n" +
+		"              submit and the specbit's comments follow it, even when\n" +
+		"              its title changes. Without one, a specbit is recognized\n" +
+		"              by its category and title. An older server takes no keys,\n" +
+		"              so the set is submitted without them, with a note.\n" +
 		"  diagram     Mermaid source, up to 20000 characters. Nodes with the\n" +
 		"              classes :::new, :::changed, and :::removed are\n" +
 		"              highlighted on the review page.\n" +
@@ -188,7 +195,8 @@ var specbitsSubmitCmd = &cobra.Command{
 		"just the ones that changed. Earlier sets stay attached to the\n" +
 		"verification runs that started with them. To change one specbit, take\n" +
 		"the specbit_set from aviator specbits list <id> --json, drop its id\n" +
-		"and created_at and every specbit's id, edit it, and submit the result.\n" +
+		"and created_at and every specbit's id, keep every key, edit it, and\n" +
+		"submit the result.\n" +
 		"Replace its author with your own and its head_sha with the commit you\n" +
 		"wrote against, or drop head_sha so links follow the run's commit.\n" +
 		"Every submit gives each specbit a new id. Needs a user access token\n" +
@@ -215,6 +223,9 @@ var specbitsSubmitCmd = &cobra.Command{
 		if err != nil {
 			return specbitsError(err)
 		}
+		if resp.KeysDropped {
+			fmt.Fprintf(cmd.ErrOrStderr(), "%s\n", colors.Faint(keysDroppedNote))
+		}
 		if specbitsFlags.JSON {
 			return printJSON(newSpecbitSetResponseJSON(runbookNumber, resp.SpecbitSet))
 		}
@@ -227,6 +238,9 @@ var specbitsSubmitCmd = &cobra.Command{
 		return nil
 	},
 }
+
+const keysDroppedNote = "This server doesn't support specbit keys yet, so the set was submitted without them. " +
+	"Comments on the earlier specbits won't follow them to this set."
 
 // checkSpecbitsFile returns the file to send, as written apart from a leading
 // UTF-8 BOM, once it is a JSON object that doesn't hold both specbits and the

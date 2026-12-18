@@ -47,11 +47,13 @@ type apiError struct {
 // {error, message} envelope, and empty when the body had none, which is how
 // a bare framework 404 or 405 from a backend without the route is told apart
 // from a JSON not-found. Message is the text after the status, hints
-// included; Method and Path name the request, Path without its query.
+// included, and Issues the validation problems it lists, if any. Method and
+// Path name the request, Path without its query.
 type Error struct {
 	Status  int
 	Code    string
 	Message string
+	Issues  []string
 	Method  string
 	Path    string
 }
@@ -222,7 +224,7 @@ func (c *Client) statusError(method, path string, status int, data []byte) error
 		msg = withHint(msg, "run `aviator login` to act as yourself")
 	}
 	path, _, _ = strings.Cut(path, "?")
-	return &Error{Status: status, Code: ae.Err, Message: msg, Method: method, Path: path}
+	return &Error{Status: status, Code: ae.Err, Message: msg, Issues: ae.Issues, Method: method, Path: path}
 }
 
 // withHint adds hint to msg as a clause, or as its own sentence when msg
