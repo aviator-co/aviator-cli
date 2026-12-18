@@ -1,13 +1,10 @@
 package api
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
-
-	"emperror.dev/errors"
 )
 
 // artifactSetResponse is what backends older than /specbits answer at
@@ -62,13 +59,7 @@ func specbitsKeyToArtifacts(body []byte) ([]byte, error) {
 	}
 	delete(fields, "specbits")
 	fields["artifacts"] = list
-	var buf bytes.Buffer
-	enc := json.NewEncoder(&buf)
-	enc.SetEscapeHTML(false)
-	if err := enc.Encode(fields); err != nil {
-		return nil, errors.Wrap(err, "failed to encode the specbit set")
-	}
-	return buf.Bytes(), nil
+	return encodeUnescaped(fields)
 }
 
 func artifactsPath(runbookNumber int) string {

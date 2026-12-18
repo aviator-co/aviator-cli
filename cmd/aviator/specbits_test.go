@@ -21,7 +21,7 @@ import (
 
 const specbitSetReply = `{"specbit_set":{"id":3,"summary":"Signed webhooks","head_sha":"abc",` +
 	`"author":{"role":"coding_agent","model":"claude-fable-5-1","harness":"claude-code","skills":null},"created_at":"2026-11-17T00:00:00+00:00","specbits":[` +
-	`{"id":31,"category":"Services","title":"Gate","diagram":"flowchart LR\n  a --> b",` +
+	`{"id":31,"key":"gate","category":"Services","title":"Gate","diagram":"flowchart LR\n  a --> b",` +
 	`"body":null,"references":[{"type":"file","target":"a.py:40-48"}],"pr_numbers":[12]},` +
 	`{"id":32,"category":"Data model","title":"Model","diagram":null,` +
 	`"body":"Adds a table.","references":[],"pr_numbers":null}]}}`
@@ -113,7 +113,7 @@ func TestSpecbitsShow(t *testing.T) {
 	useTestServer(t, specbitSetReply)
 	out := runCommand(t, specbitsShowCmd, "r/4", "31")
 	for _, want := range []string{
-		"#31 Gate\n  Services · PRs #12\n" +
+		"#31 Gate\n  Services · key gate · PRs #12\n" +
 			"  submitted 2026-11-17T00:00:00+00:00 · as coding_agent (claude-fable-5-1, claude-code) · at abc\n",
 		"References:\n  a.py:40-48\n",
 		"Diagram:\n```mermaid\nflowchart LR\n  a --> b\n```\n",
@@ -478,8 +478,12 @@ func TestSpecbitsRoundTrip(t *testing.T) {
 			if err := json.Unmarshal([]byte(last[strings.Index(last, " {")+1:]), &sent); err != nil {
 				t.Fatal(err)
 			}
-			if list, ok := sent[tc.listKey].([]any); !ok || len(list) != 2 || len(sent) != 4 {
-				t.Errorf("sent %v, want the 2 specbits under %s", sent, tc.listKey)
+			list, ok := sent[tc.listKey].([]any)
+			if !ok || len(list) != 2 || len(sent) != 4 {
+				t.Fatalf("sent %v, want the 2 specbits under %s", sent, tc.listKey)
+			}
+			if key := list[0].(map[string]any)["key"]; key != "gate" {
+				t.Errorf("sent key %v, want gate", key)
 			}
 		})
 	}

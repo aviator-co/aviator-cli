@@ -287,7 +287,9 @@ Earlier sets stay attached to the verification runs that started with them.
 To change one specbit, edit the `specbit_set` from `list --json` and submit
 it again without its `id` and `created_at` or the specbits' `id`s, which the
 server rejects. Put in your own `author` and the current `head_sha`, or drop
-`head_sha` so file links follow the run's commit. The file's list goes under
+`head_sha` so file links follow the run's commit. Keep each specbit's `key`,
+the name that lets its comments follow it when its title changes. The file's
+list goes under
 `specbits`; files that use the older `artifacts` key still work.
 `aviator specbits submit --help` has the file format. It needs a user access
 token (`aviator login` or a personal token). `--json` prints the result as a
