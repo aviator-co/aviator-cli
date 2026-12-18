@@ -253,7 +253,7 @@ func TestIsReviewCommand(t *testing.T) {
 	}
 }
 
-func TestReviewCommandGetsTheDecisionsHint(t *testing.T) {
+func TestReviewCommandGetsTheReviewHint(t *testing.T) {
 	event, text := contextOf(t, emitPost(t, commitPayload("gh pr co 123")))
 	if event != "PostToolUse" {
 		t.Errorf("hookEventName = %q, want PostToolUse", event)

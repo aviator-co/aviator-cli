@@ -20,8 +20,6 @@ var commentsCmd = &cobra.Command{
 	Use:     "comments",
 	Aliases: []string{"comment"},
 	Short:   "Read and write the comment threads on a session",
-	// Hidden until the comments API ships on every backend.
-	Hidden: true,
 	Long: "A session's comments come in threads: ones written in Aviator on a\n" +
 		"criterion, the intent, a scenario, a step, evidence, or a decision, and\n" +
 		"ones on the session's pull requests copied from GitHub. A comment's id\n" +

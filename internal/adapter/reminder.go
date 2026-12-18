@@ -67,9 +67,9 @@ const reminderText = "Verify: if this branch has no session, this PR is out of o
 
 // reviewText also follows these commands on the agent's own PRs, so it opens
 // with the condition.
-const reviewText = "Aviator: if you're reviewing someone else's PR, read its decisions with " +
-	"/aviator:decisions before judging the code. If that skill isn't installed, run " +
-	"`aviator skill decisions` and follow it."
+const reviewText = "Aviator: if you're reviewing someone else's PR, read its Verify review with " +
+	"/aviator:verify-review before judging the code. If that skill isn't installed, run " +
+	"`aviator skill verify-review` and follow it."
 
 // signInText is appended when the machine has no Aviator credentials, since an
 // agent that reaches /verify-submit without them only finds out when the

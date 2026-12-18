@@ -26,10 +26,10 @@ var sessionsCmd = &cobra.Command{
 	Long: "List review and runbook sessions in a repository, newest first: your own,\n" +
 		"unless you pass --all or look up a PR with --pr.\n" +
 		"\n" +
-		"Check here before running `aviator verify`. Submitting a branch that\n" +
-		"already has a session creates a second one instead of updating the first,\n" +
-		"and a PR opened from that branch then links to neither. To update the\n" +
-		"intent or criteria on a session you already have, use `aviator edit`.\n" +
+		"Check here before running `aviator verify`, with --all to see a teammate's\n" +
+		"too. A branch is refused when you already have a session on it or its open\n" +
+		"PR is linked to one. To update that session's intent or criteria, use\n" +
+		"`aviator edit`.\n" +
 		"\n" +
 		"How a PR gets its review: " + docsPRLink,
 	Args: cobra.NoArgs,
