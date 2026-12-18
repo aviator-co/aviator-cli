@@ -71,12 +71,8 @@ func (a cursorAgent) Uninstall(scope Scope, repoRoot string) (Change, error) {
 const cursorInstall = "tell the user to install the aviator plugin from the " +
 	"aviator-co/agent-plugins marketplace in Cursor's plugin settings."
 
-func (cursorAgent) EmitSessionStart(stdout io.Writer, signedIn bool) error {
-	text := sessionText(cursorInstall)
-	if !signedIn {
-		text += " " + signInText
-	}
-	return emitCursorContext(stdout, text)
+func (cursorAgent) EmitSessionStart(stdout io.Writer, signedIn bool, updateNotice func() string) error {
+	return emitCursorContext(stdout, sessionContext(cursorInstall, signedIn, updateNotice()))
 }
 
 func (cursorAgent) EmitPreToolUse(stdin io.Reader, stdout io.Writer) error {

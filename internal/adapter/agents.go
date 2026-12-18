@@ -102,11 +102,11 @@ func (a settingsAgent) Uninstall(scope Scope, repoRoot string) (Change, error) {
 	return uninstallSettingsHook(a.HookFile(scope, repoRoot), a.id)
 }
 
-func (a settingsAgent) EmitSessionStart(stdout io.Writer, signedIn bool) error {
+func (a settingsAgent) EmitSessionStart(stdout io.Writer, signedIn bool, updateNotice func() string) error {
 	if a.deferToCursor() {
 		return nil
 	}
-	return emitSessionStart(stdout, a.install, signedIn)
+	return emitSessionStart(stdout, a.install, signedIn, updateNotice())
 }
 
 func (a settingsAgent) EmitPostToolUse(stdin io.Reader, stdout io.Writer) error {
