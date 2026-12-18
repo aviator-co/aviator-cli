@@ -38,7 +38,6 @@ cmd/aviator/        # CLI entry point + commands (one file per command)
   decisions_format.go  # text rendering for the decisions commands
   comments.go       # `aviator comments <list|show>` + commentsError
   comments_apply.go # `aviator comments apply` -> POST batch, per-item results
-  comments_author.go  # credits an agent's code comments to it when the batch names no author
   comments_format.go  # text rendering + `--json` structs for the comments commands
   skill.go          # `aviator skill`   -> point an agent without the plugin at a fetched skill
   specbits.go       # `aviator specbits <list|show|submit>` (alias: specbit)
@@ -275,11 +274,13 @@ The CLI targets endpoints in the `mergeit` backend:
   and applies each item on its own, answering `{results: [{ok, thread} |
   {ok: false, error, message}]}` in request order; it needs a user
   credential. `gh_` items take one reply, its author and `resolved`, and a
-  `line` anchor opens a thread on a PR's diff; at most 10 of both per
-  request, and they post to GitHub as the caller; `unconfirmed` means it may have
+  `line` anchor opens a thread on a PR's diff, with one comment and its
+  author; at most 10 GitHub items, replies and line comments together, per
+  request, and they post to GitHub as the caller. A batch's line comments on
+  the same PR and commits post as one GitHub review and apply or fail
+  together. `unconfirmed` means it may have
   posted and must not be retried. `aviator comments apply` sends its file
-  unchanged, except that an agent's code comments without an author get one,
-  waits up to 5 minutes for the answer since the server runs the
+  unchanged, waits up to 5 minutes for the answer since the server runs the
   whole batch first (a gateway can cut it off sooner: 30s on Aviator cloud),
   and exits non-zero when any item failed. A 5xx, timeout, or dropped
   connection may have applied items; a 4xx or a failed session renewal didn't.
