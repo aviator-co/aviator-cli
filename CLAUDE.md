@@ -36,7 +36,7 @@ cmd/aviator/        # CLI entry point + commands (one file per command)
   invariants_insights_format.go # text rendering + `--json` structs for the analytics commands
   decisions.go      # `aviator decisions <list|show|apply>`
   decisions_format.go  # text rendering for the decisions commands
-  comments.go       # `aviator comments <list|show>` (hidden) + commentsError
+  comments.go       # `aviator comments <list|show>` + commentsError
   comments_apply.go # `aviator comments apply` -> POST batch, per-item results
   comments_format.go  # text rendering + `--json` structs for the comments commands
   skill.go          # `aviator skill`   -> point an agent without the plugin at a fetched skill
@@ -260,9 +260,8 @@ The CLI targets endpoints in the `mergeit` backend:
   title, summary, or anchor. `aviator decisions apply` sends its file as the
   body unchanged and the server's strict models validate it.
 
-- `/api/v1/verify/<n>/comments` — for `aviator comments`, hidden until the
-  routes ship everywhere. Comment ids are strings, `av_<n>` (written in
-  Aviator) or `gh_<n>` (copied from GitHub); a thread goes by its first
+- `/api/v1/verify/<n>/comments` — for `aviator comments`. Comment ids are strings,
+  `av_<n>` (written in Aviator) or `gh_<n>` (copied from GitHub); a thread goes by its first
   comment's id and `GET /<id>` finds it from any of its comments. `GET` lists
   threads oldest first with every comment,
   `?status=open|resolved&source=aviator|github&page=&per_page=`, with
