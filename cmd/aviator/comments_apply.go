@@ -24,19 +24,23 @@ var commentsApplyCmd = &cobra.Command{
 	Short: "Open, reply to, edit, and resolve comment threads from a JSON batch file",
 	Long: "Apply a batch of thread changes from a JSON file (- reads stdin). The\n" +
 		"file is sent as is and the server checks it. Each item commits on its\n" +
-		"own and the rest still apply when one fails. A failed item changes\n" +
-		"nothing, except on GitHub (see below). An item sent again applies\n" +
-		"again, so send only the failed items again.\n" +
+		"own and the rest still apply when one fails, except line comments (see\n" +
+		"below). A failed item changes nothing, except on GitHub. An item sent\n" +
+		"again applies again, so send only the failed items again.\n" +
 		"\n" +
 		"  {\"threads\": [\n" +
 		"    {\"anchor\": {\"type\": \"criterion\", \"stable_key\": \"3f2a...\"},\n" +
 		"     \"author\": {\"role\": \"coding_agent\", \"model\": \"claude-fable-5-1\", \"harness\": \"claude-code\"},\n" +
 		"     \"comments\": [{\"body\": \"why this criterion can't pass yet\"}]},\n" +
+		"    {\"anchor\": {\"type\": \"line\", \"pr_number\": 12, \"path\": \"src/app.py\",\n" +
+		"                \"line\": 42, \"commit_sha\": \"9f1c...\"},\n" +
+		"     \"author\": {\"role\": \"review_agent\"}, \"comments\": [{\"body\": \"this can be null\"}]},\n" +
 		"    {\"id\": \"av_12\", \"author\": {\"role\": \"person\"},\n" +
 		"     \"comments\": [{\"body\": \"a reply\"}, {\"id\": \"av_14\", \"body\": \"an edited comment\"}],\n" +
 		"     \"resolved\": true},\n" +
 		"    {\"id\": \"av_20\", \"author\": {\"role\": \"person\"}, \"outcome\": \"fixed\", \"resolution\": \"why\"},\n" +
-		"    {\"id\": \"gh_301\", \"comments\": [{\"body\": \"Fixed in abc1234.\"}], \"resolved\": true}\n" +
+		"    {\"id\": \"gh_301\", \"author\": {\"role\": \"coding_agent\"},\n" +
+		"     \"comments\": [{\"body\": \"Fixed in abc1234.\"}], \"resolved\": true}\n" +
 		"  ]}\n" +
 		"\n" +
 		"An item without an id opens a thread and needs an anchor and a first\n" +
@@ -44,6 +48,16 @@ var commentsApplyCmd = &cobra.Command{
 		"(criterion, intent, scenario, step, evidence) and the one id that type\n" +
 		"takes: a criterion's stable_key or baseline_invariant_id, scenario_id,\n" +
 		"scenario_step_id, or evidence_id; intent takes none.\n" +
+		"\n" +
+		"A line anchor comments on a line of a pull request's diff, on GitHub as\n" +
+		"you. commit_sha is the head commit of that diff. A removed line also takes\n" +
+		"side: left and base_sha, the base commit GitHub gives for the pull request\n" +
+		"(baseRefOid), not a local merge base. The item takes one comment and no\n" +
+		"resolved. Aviator keeps the author; GitHub is never told it. The line\n" +
+		"comments of a batch on the same pull request and commits post as one\n" +
+		"GitHub review, so they apply or fail together. A new line comment that\n" +
+		"fails as unconfirmed has no id to check: look for it on the pull request\n" +
+		"on GitHub before sending it again.\n" +
 		"\n" +
 		"An item with an id changes the thread holding that comment, which can be\n" +
 		"any of its comments. A comment without an id is a reply; one with an id\n" +
@@ -56,11 +70,13 @@ var commentsApplyCmd = &cobra.Command{
 		"(fixed, intended, accepted_risk, follow_up, withdrawn, decided) and\n" +
 		"resolution instead.\n" +
 		"\n" +
-		"A GitHub thread (gh_ ids) takes one reply and resolved, nothing else, and\n" +
-		"both post to GitHub as you, so your GitHub account must be connected to\n" +
+		"A GitHub thread (gh_ ids) takes one reply, its author, and resolved,\n" +
+		"nothing else. The reply and resolved go to GitHub as you, as a line\n" +
+		"comment does, so your GitHub account must be connected to\n" +
 		"Aviator. resolved goes first and stays if the reply then fails. A\n" +
 		"conversation comment can't be resolved, and a reply to one starts a\n" +
-		"new thread. At most 10 GitHub items go in one batch. An item\n" +
+		"new thread. At most 10 GitHub items, replies and line comments\n" +
+		"together, go in one batch. An item\n" +
 		"that fails as unconfirmed may already be on GitHub: check it with\n" +
 		"`aviator comments show` instead of sending it again, or, for a reply\n" +
 		"to a conversation comment, which lands as its own thread, look for it\n" +

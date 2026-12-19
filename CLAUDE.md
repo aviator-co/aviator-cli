@@ -269,8 +269,12 @@ The CLI targets endpoints in the `mergeit` backend:
   the account doesn't copy GitHub comments). `POST` takes `{threads: [...]}`
   and applies each item on its own, answering `{results: [{ok, thread} |
   {ok: false, error, message}]}` in request order; it needs a user
-  credential. `gh_` items take one reply and `resolved`, at most 10 per
-  request, and post to GitHub as the caller; `unconfirmed` means it may have
+  credential. `gh_` items take one reply, its author and `resolved`, and a
+  `line` anchor opens a thread on a PR's diff, with one comment and its
+  author; at most 10 GitHub items, replies and line comments together, per
+  request, and they post to GitHub as the caller. A batch's line comments on
+  the same PR and commits post as one GitHub review and apply or fail
+  together. `unconfirmed` means it may have
   posted and must not be retried. `aviator comments apply` sends its file
   unchanged, waits up to 5 minutes for the answer since the server runs the
   whole batch first (a gateway can cut it off sooner: 30s on Aviator cloud),
