@@ -255,7 +255,8 @@ The CLI targets endpoints in the `mergeit` backend:
   decision with its comments. `POST` takes `{decisions: [...]}` and applies it
   all or nothing: no `id` creates, an `id`
   changes only the keys sent, `outcome` settles (needs `resolution`),
-  `outcome: null` reopens (needs a comment), and a comment with an `id` edits
+  `outcome: null` reopens (needs a comment), as does a new comment without
+  `reopen: false`, and a comment with an `id` edits
   it. Anyone can settle, reopen, or comment; only the raiser can change type,
   title, summary, or anchor. `aviator decisions apply` sends its file as the
   body unchanged and the server's strict models validate it.
