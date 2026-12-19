@@ -21,9 +21,8 @@ type SessionSummary struct {
 
 // LinkedPullRequest is a pull request bound to a session.
 type LinkedPullRequest struct {
-	Number      int      `json:"number"`
-	URL         string   `json:"url"`
-	StepNumbers []string `json:"step_numbers"`
+	Number int    `json:"number"`
+	URL    string `json:"url"`
 }
 
 // ListSessionsParams are the filters for GET /api/v1/runbook/. Limit is capped
