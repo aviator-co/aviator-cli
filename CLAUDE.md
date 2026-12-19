@@ -44,6 +44,7 @@ cmd/aviator/        # CLI entry point + commands (one file per command)
   specbits_format.go   # text rendering + `--json` structs for the specbits commands
   specbits_guidance.go # `aviator specbits guidance` -> local, no network: guidance files for the branch's changes
   attention.go      # `aviator attention` -> GET/POST /api/v1/inbox/attention
+  attention_list.go # `aviator attention list` -> GET /api/v1/inbox
   version.go        # `aviator version`
   helpers.go        # parseRepo(s), parseID, readSpecFile, readPayloadFile, collectCriteria, collectBody
 internal/
@@ -66,6 +67,8 @@ over `/api/v1/invariants` plus read-only analytics views (`insights`, `show`,
 `aviator verify add|ready|draft|remove` are subcommands too: the stacked Verify
 steps act on an existing review rather than submitting one, and stay hidden
 behind the Stacked Verify allowlist.
+`aviator attention list` sits under `aviator attention <r/N>` because both
+act on inbox attention: one PR's, or the whole inbox's.
 
 ## Commands
 
@@ -331,6 +334,19 @@ The CLI targets endpoints in the `mergeit` backend:
   directories are never walked. Matching lives in `internal/specbits`:
   `paths` follow .gitignore rules, as `paths` in verify.yml do, through
   go-git's `plumbing/format/gitignore`.
+
+- `GET /api/v1/inbox` — for `aviator attention list`. `?sections=&limit=`,
+  `sections` comma-separated from `needs-review`, `returned`, `approved`,
+  `approved-by-me`, `waiting`, `drafts`, `queued` (default the first three),
+  `limit` 1 to 50 per section (default 10). Needs a user credential whose
+  Aviator user has a linked GitHub account (400 `no-github-user`). Answers
+  `{sections: [{name, count, pull_requests}]}`, every section in inbox order
+  with its full count, one per pull request as on the Slack home tab;
+  `pull_requests` is null for a section not asked for, else rows
+  `{repository, number, title, url, author, session: {number, url} | null,
+  has_attention, reason, waiting_since}`, longest waiting first. The human
+  view asks only for `needs-review`; `--json` leaves the default and adds
+  `has_more`.
 
 - `/api/v1/inbox/attention` — for `aviator attention`. Both methods name
   pull requests by `pull_requests: [{repository, number}]` (`--repo` with
