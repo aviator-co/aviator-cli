@@ -43,6 +43,7 @@ cmd/aviator/        # CLI entry point + commands (one file per command)
   specbits.go       # `aviator specbits <list|show|submit>` (alias: specbit)
   specbits_format.go   # text rendering + `--json` structs for the specbits commands
   specbits_guidance.go # `aviator specbits guidance` -> local, no network: guidance files for the branch's changes
+  attention.go      # `aviator attention` -> GET/POST /api/v1/inbox/attention
   version.go        # `aviator version`
   helpers.go        # parseRepo(s), parseID, readSpecFile, readPayloadFile, collectCriteria, collectBody
 internal/
@@ -330,6 +331,27 @@ The CLI targets endpoints in the `mergeit` backend:
   directories are never walked. Matching lives in `internal/specbits`:
   `paths` follow .gitignore rules, as `paths` in verify.yml do, through
   go-git's `plumbing/format/gitignore`.
+
+- `/api/v1/inbox/attention` — for `aviator attention`. Both methods name
+  pull requests by `pull_requests: [{repository, number}]` (`--repo` with
+  one or more `--pr`) or by `session` (the runbook number), which stands for
+  every open PR linked to it (400 `no-pull-request` when there is none).
+  `GET` takes them as `?org=&repo=&pull_number=` (comma-separated) or
+  `?session=`, with any token. `POST` takes `{..., give?, give_roles?,
+  remove?, done?}`, needs a user credential, and checks every PR before
+  changing any (404 for an unknown repo or PR, 400 `pull-request-closed` for
+  a merged or closed one). `give` and `remove` are GitHub logins; each change
+  applies on every PR where that person is the author or a reviewer, and one
+  who is neither on any of them is 400 `not-a-participant`. `give_roles`
+  holds `author` (`--author`) and/or `reviewers` (`--reviewers`, those who
+  haven't approved, other than the caller and anyone removed; 400
+  `no-reviewers` when no PR has any). `done` (`--remove me`) drops the
+  caller's own attention and needs the caller's Aviator user to have a
+  linked GitHub account (400 `no-github-user`). Removals apply after gives.
+  There's no actor, as with the GraphQL mutation, so when no reviewer is left
+  with attention it goes to the author whoever the caller is. Both answer
+  `{pull_requests: [{repository, number, url, attention: [{github_login,
+  role, has_attention, reason}]}]}`, author first in each.
 
 `POST` and `PATCH /api/v1/verify`, dismissals, cancel, and the listing are gated on
 `role="user"`: an account-scoped API token resolves to no role and gets a 403,
