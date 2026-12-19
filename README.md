@@ -12,6 +12,38 @@ brew trust aviator-co/tap  # Homebrew 6+ only loads trusted third-party taps
 brew install aviator-co/tap/aviator
 ```
 
+With the install script, on macOS or Linux (installs into `~/.local/bin`):
+
+```bash
+curl -fsSL https://github.com/aviator-co/aviator-cli/releases/latest/download/install.sh | sh
+```
+
+On Windows, with PowerShell (installs into `~\.local\bin`):
+
+```powershell
+irm https://github.com/aviator-co/aviator-cli/releases/latest/download/install.ps1 | iex
+```
+
+Or with winget:
+
+```powershell
+winget install --id Aviator.AviatorCLI
+```
+
+On Debian or Ubuntu, add the apt repository and install `aviator-cli`:
+
+```bash
+echo "deb [trusted=yes] https://apt.fury.io/aviator/ /" | sudo tee /etc/apt/sources.list.d/fury.list
+sudo apt update && sudo apt install aviator-cli
+```
+
+On RPM-based systems, add the yum repository and install `aviator-cli`:
+
+```bash
+printf '[fury]\nname=Aviator\nbaseurl=https://yum.fury.io/aviator/\nenabled=1\ngpgcheck=0\n' | sudo tee /etc/yum.repos.d/fury.repo
+sudo yum install aviator-cli
+```
+
 With Go:
 
 ```bash
@@ -20,6 +52,17 @@ go install github.com/aviator-co/aviator-cli/cmd/aviator@latest
 
 Binaries for Linux, macOS, and Windows are also attached to every
 [release](https://github.com/aviator-co/aviator-cli/releases).
+
+### Upgrade
+
+`aviator` tells you when a newer release is out, along with the command that
+upgrades it the way it was installed. Outside a terminal, where an AI agent is
+usually running it, the notice shows at most once a day per release, and the
+`aviator init` hooks pass it to the agent at the start of a session, at most
+every 4 hours per release.
+
+`aviator upgrade` re-runs the install script for an install-script install and
+names the right command for any other.
 
 ## Authentication
 

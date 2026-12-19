@@ -3,6 +3,7 @@ package adapter
 import (
 	"bytes"
 	"encoding/json"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -254,7 +255,7 @@ func TestClaudeHooksDeferToCursorsOwn(t *testing.T) {
 	claude := Find("claude")
 	sessionStart := func() string {
 		var out bytes.Buffer
-		if err := claude.EmitSessionStart(&out, true); err != nil {
+		if err := claude.EmitSessionStart(&out, true, noNotice); err != nil {
 			t.Fatal(err)
 		}
 		return out.String()
@@ -278,6 +279,13 @@ func TestClaudeHooksDeferToCursorsOwn(t *testing.T) {
 	}
 	if got := sessionStart(); got != "" {
 		t.Errorf("session start in Cursor with its own hooks = %q, want nothing", got)
+	}
+	usedNotice := func() string {
+		t.Error("deferring session start used up the update notice Cursor's own hook needs")
+		return ""
+	}
+	if err := claude.EmitSessionStart(io.Discard, true, usedNotice); err != nil {
+		t.Fatal(err)
 	}
 	if got := commit(); got != "" {
 		t.Errorf("commit in Cursor with its own hooks = %q, want nothing", got)

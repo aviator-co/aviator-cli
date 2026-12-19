@@ -128,12 +128,20 @@ func matchesAny(res []*regexp.Regexp, cmd string) bool {
 
 // emitSessionStart writes the standing instruction. It takes no input — the
 // event carries nothing we need.
-func emitSessionStart(stdout io.Writer, howToInstall string, signedIn bool) error {
+func emitSessionStart(stdout io.Writer, howToInstall string, signedIn bool, updateNotice string) error {
+	return emitContext(stdout, "SessionStart", sessionContext(howToInstall, signedIn, updateNotice))
+}
+
+// sessionContext is everything a session-start hook tells the agent.
+func sessionContext(howToInstall string, signedIn bool, updateNotice string) string {
 	text := sessionText(howToInstall)
 	if !signedIn {
 		text += " " + signInText
 	}
-	return emitContext(stdout, "SessionStart", text)
+	if updateNotice != "" {
+		text += " " + updateNotice
+	}
+	return text
 }
 
 type hookInput struct {

@@ -46,6 +46,7 @@ cmd/aviator/        # CLI entry point + commands (one file per command)
   attention.go      # `aviator attention` -> GET/POST /api/v1/inbox/attention
   attention_list.go # `aviator attention list` -> GET /api/v1/inbox
   version.go        # `aviator version`
+  upgrade.go        # `aviator upgrade` -> re-run the install script, or name the upgrade command
   helpers.go        # parseRepo(s), parseID, readSpecFile, readPayloadFile, collectCriteria, collectBody
 internal/
   config/           # viper config load + version
@@ -55,7 +56,9 @@ internal/
   specbits/         # specbit guidance files: frontmatter parsing and path matching
   auth/             # OAuth login, keychain token store, refreshing TokenSource
   skills/           # fetch + cache the Aviator plugin's skills from agent-plugins
+  update/           # new-release check and notices, install-method detection for upgrades
   utils/colors/     # terminal color helpers
+scripts/            # install.sh + install.ps1, attached to every release
 ```
 
 Commands are **flat**: `aviator verify` and `aviator runbook` are the actions
@@ -133,8 +136,12 @@ Equivalent raw commands: `go build ./...`, `go test --vet=all ./...`,
   formula to `aviator-co/homebrew-tap`.
 - `.github/workflows/nightly-release.yml` — prerelease builds tagged
   `v<version>-nightly`, publishing the `aviator-nightly` formula only.
-- Stable releases publish the deb/rpm packages to fury.io via the
-  `FURY_PUSH_TOKEN` secret; nightlies skip packaging entirely.
+- Stable releases publish the deb/rpm packages (package `aviator-cli`) to
+  fury.io via the `FURY_PUSH_TOKEN` secret, and open a winget-pkgs PR from the
+  `aviator-co/winget-pkgs` fork via `WINGET_GITHUB_TOKEN`; nightlies skip both.
+- macOS binaries are signed and notarized once the five `MACOS_*` secrets
+  (Developer ID certificate and App Store Connect API key) are set; without
+  them, as in nightlies, that step is off.
 - Both release workflows post start/success/failure to Slack through the local
   `.github/actions/notify-deploy` composite action, using the
   `SLACK_WEBHOOK_PROD_DEPLOY_UPDATES` repo variable. It mirrors mergeit's action

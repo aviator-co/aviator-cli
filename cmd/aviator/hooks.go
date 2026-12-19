@@ -7,6 +7,7 @@ import (
 	"github.com/aviator-co/aviator-cli/internal/adapter"
 	"github.com/aviator-co/aviator-cli/internal/api"
 	"github.com/aviator-co/aviator-cli/internal/git"
+	"github.com/aviator-co/aviator-cli/internal/update"
 	"github.com/aviator-co/aviator-cli/internal/utils/colors"
 	"github.com/spf13/cobra"
 )
@@ -41,7 +42,7 @@ var hooksSessionStartCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		return a.EmitSessionStart(cmd.OutOrStdout(), api.HasCredentials())
+		return a.EmitSessionStart(cmd.OutOrStdout(), api.HasCredentials(), update.SessionNotice)
 	},
 }
 
