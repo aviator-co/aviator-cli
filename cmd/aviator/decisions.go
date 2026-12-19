@@ -146,6 +146,9 @@ var decisionsApplyCmd = &cobra.Command{
 		"comment without an author takes the item's. A comment with an id edits\n" +
 		"that comment and has only id and body.\n" +
 		"\n" +
+		"A new comment on a settled decision reopens it too, unless the item has\n" +
+		"\"reopen\": false, which keeps it settled.\n" +
+		"\n" +
 		"Anyone can settle, reopen, and comment. Only the user who raised a\n" +
 		"decision can change its type, title, summary, or anchor, and a settled\n" +
 		"decision has to be reopened first.",
