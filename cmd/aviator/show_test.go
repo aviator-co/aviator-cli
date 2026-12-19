@@ -47,10 +47,6 @@ func TestFormatRunbookDetail(t *testing.T) {
 		RunbookState: &api.RunbookState{
 			WorkingBranch: ptr("feature"),
 			TargetBranch:  ptr("main"),
-			Steps: []api.RunbookStep{
-				{StepNumber: "1", Title: "one", Status: "completed"},
-				{StepNumber: "1.1", Title: "two", Status: "in_progress"},
-			},
 		},
 		AcceptanceCriteria: []api.DetailCriterion{
 			{Ordinal: 1, RawText: "does the thing"},
@@ -79,7 +75,6 @@ func TestFormatRunbookDetail(t *testing.T) {
 		"✓ r/123 (version 4)",
 		"Intent: make the thing doable",
 		"Branch: feature -> main",
-		"Steps: 1/2 completed",
 		"1. does the thing",
 		"Latest verification: run 900, failed (1/5 passed, 2 failed, abcdef1)",
 		"✗ does the thing: nope",

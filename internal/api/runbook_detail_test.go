@@ -14,11 +14,7 @@ func TestGetRunbookDetail(t *testing.T) {
 		"runbook_version": 4,
 		"runbook_state": {
 			"target_branch": "main",
-			"working_branch": "feature",
-			"steps": [
-				{"step_number": "1", "title": "one", "status": "completed"},
-				{"step_number": "1.1", "title": "two", "status": "in_progress"}
-			]
+			"working_branch": "feature"
 		},
 		"acceptance_criteria": [
 			{"ordinal": 1, "raw_text": "does the thing", "source": "user"}
@@ -64,7 +60,7 @@ func TestGetRunbookDetail(t *testing.T) {
 	if detail.RunbookVersion == nil || *detail.RunbookVersion != 4 {
 		t.Errorf("runbook_version = %v", detail.RunbookVersion)
 	}
-	if detail.RunbookState == nil || len(detail.RunbookState.Steps) != 2 {
+	if detail.RunbookState == nil {
 		t.Fatalf("runbook_state not decoded: %+v", detail.RunbookState)
 	}
 	if detail.RunbookState.WorkingBranch == nil || *detail.RunbookState.WorkingBranch != "feature" {

@@ -4,9 +4,9 @@ Guidance for Claude Code when working in this repository.
 
 ## Overview
 
-`aviator` is Aviator's command-line tool for submitting verifications and
-creating runbooks against the Aviator **REST API**. It is a Go (Cobra) CLI that
-deliberately mirrors the structure and conventions of the `av` CLI
+`aviator` is Aviator's command-line tool for submitting verifications against
+the Aviator **REST API**. It is a Go (Cobra) CLI that deliberately mirrors the
+structure and conventions of the `av` CLI
 (`github.com/aviator-co/av`) — but talks REST, not GraphQL.
 
 Module: `github.com/aviator-co/aviator-cli` · Go 1.26.
@@ -20,10 +20,9 @@ cmd/aviator/        # CLI entry point + commands (one file per command)
   logout.go         # `aviator logout`  -> drop the stored session
   verify.go         # `aviator verify`  -> POST /api/v1/verify
   verify_stack.go   # `aviator verify <add|ready|remove>` (hidden, stacked Verify)
-  runbook.go        # `aviator runbook` -> POST /api/v1/runbook
-  show.go           # `aviator show`    -> runbook detail + its verification runs
+  show.go           # `aviator show`    -> session detail + its verification runs
   sessions.go       # `aviator sessions`-> list/lookup sessions by branch or PR
-  results.go        # `aviator results` -> runbook step results
+  results.go        # `aviator results` -> per-criterion results
   edit.go           # `aviator edit`    -> PATCH intent / acceptance criteria
   dismiss.go        # `aviator dismiss` -> delete or waive task criteria, waive invariants
   cancel.go         # `aviator cancel`  -> POST /api/v1/verify/<n>/cancel
@@ -56,8 +55,7 @@ internal/
   utils/colors/     # terminal color helpers
 ```
 
-Commands are **flat**: `aviator verify` and `aviator runbook` are the actions
-themselves — there is no second verb (no `submit`/`create` subcommand). The one
+Commands are **flat**: `aviator verify` is the action itself — there is no second verb (no `submit`/`create` subcommand). The one
 resource group is `aviator invariants`, whose subcommands are the CRUD verbs
 over `/api/v1/invariants` plus read-only analytics views (`insights`, `show`,
 `reviews`, `waivers`, and `list --usage`). `aviator evidence submit` sits under
@@ -155,10 +153,6 @@ The CLI targets endpoints in the `mergeit` backend:
   blank flag. It isn't returned or editable, and never reaches the evaluator.
   `draft: true` (`--external-evidence`) creates the session as a draft that
   runs nothing until evidence is submitted; the response echoes `draft`.
-- `POST /api/v1/runbook` — `{repository, intent, oneshot, target_branch?,
-  spec_file?, acceptance_criteria?, ...}`. Creates a runbook from an intent
-  (`prompt` is a deprecated backend alias; the CLI sends `intent`); criteria
-  are optional.
 - `GET /api/v1/runbook/` —
   `?org=&repo=&working_branch=&pr_number=&all_users=&status=&page=&per_page=`.
   Lists sessions in a repo, newest first, for `aviator sessions`: the caller's,
