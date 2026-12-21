@@ -45,9 +45,10 @@ var commentsApplyCmd = &cobra.Command{
 		"\n" +
 		"An item without an id opens a thread and needs an anchor and a first\n" +
 		"comment; the rest of its comments are replies. An anchor has a type\n" +
-		"(criterion, intent, scenario, step, evidence) and the one id that type\n" +
-		"takes: a criterion's stable_key or baseline_invariant_id, scenario_id,\n" +
-		"scenario_step_id, or evidence_id; intent takes none.\n" +
+		"(criterion, intent, scenario, step, evidence, line) and the one id that\n" +
+		"type takes: a criterion's stable_key or baseline_invariant_id,\n" +
+		"scenario_id, scenario_step_id, or evidence_id; intent takes none, and\n" +
+		"line takes the fields below.\n" +
 		"\n" +
 		"A line anchor comments on a line of a pull request's diff, on GitHub as\n" +
 		"you. commit_sha is the head commit of that diff. A removed line also takes\n" +
@@ -175,7 +176,7 @@ func commentResultsError(results []api.CommentResult) error {
 	}
 	for i := range results {
 		if results[i].Error == errorUnconfirmed {
-			msg += "; check unconfirmed ones with `aviator comments show` first"
+			msg += "; check on the pull request whether unconfirmed ones posted before sending them again"
 			break
 		}
 	}
