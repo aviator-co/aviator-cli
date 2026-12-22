@@ -19,7 +19,6 @@ type RunbookDetail struct {
 	RunbookVersion     *int              `json:"runbook_version"`
 	Title              *string           `json:"title,omitempty"`
 	Intent             *string           `json:"intent,omitempty"`
-	StepsMarkdown      *string           `json:"steps_markdown,omitempty"`
 	SpecFiles          []DetailSpecFile  `json:"spec_files,omitempty"`
 	RunbookState       *RunbookState     `json:"runbook_state,omitempty"`
 	AcceptanceCriteria []DetailCriterion `json:"acceptance_criteria,omitempty"`
@@ -62,22 +61,10 @@ type DetailSpecFile struct {
 	MimeType string `json:"mime_type"`
 }
 
-// RunbookState describes the branches and steps of a runbook.
+// RunbookState describes the branches of a session.
 type RunbookState struct {
-	TargetBranch  *string       `json:"target_branch"`
-	WorkingBranch *string       `json:"working_branch"`
-	Steps         []RunbookStep `json:"steps"`
-}
-
-// RunbookStep is a single step within a runbook's execution.
-type RunbookStep struct {
-	// Step numbers are hierarchical strings ("1", "1.1"), not ints.
-	StepNumber string `json:"step_number"`
-	Title      string `json:"title"`
-	Status     string `json:"status"`
-	CommitSHA  string `json:"commit_sha,omitempty"`
-	PRNumber   int    `json:"pr_number,omitempty"`
-	PRURL      string `json:"pr_url,omitempty"`
+	TargetBranch  *string `json:"target_branch"`
+	WorkingBranch *string `json:"working_branch"`
 }
 
 // DetailCriterion is one acceptance criterion.

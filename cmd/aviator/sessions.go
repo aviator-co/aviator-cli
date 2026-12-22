@@ -22,8 +22,8 @@ var sessionsFlags struct {
 
 var sessionsCmd = &cobra.Command{
 	Use:   "sessions",
-	Short: "List review and runbook sessions in a repository",
-	Long: "List review and runbook sessions in a repository, newest first: your own,\n" +
+	Short: "List review sessions in a repository",
+	Long: "List review sessions in a repository, newest first: your own,\n" +
 		"unless you pass --all or look up a PR with --pr.\n" +
 		"\n" +
 		"Check here before running `aviator verify`, with --all to see a teammate's\n" +
