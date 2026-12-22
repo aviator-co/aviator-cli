@@ -42,6 +42,8 @@ cmd/aviator/        # CLI entry point + commands (one file per command)
   specbits.go       # `aviator specbits <list|show|submit>` (alias: specbit)
   specbits_format.go   # text rendering + `--json` structs for the specbits commands
   specbits_guidance.go # `aviator specbits guidance` -> local, no network: guidance files for the branch's changes
+  attention.go      # `aviator attention` -> GET/POST /api/v1/inbox/attention
+  attention_list.go # `aviator attention list` -> GET /api/v1/inbox
   version.go        # `aviator version`
   helpers.go        # parseRepo(s), parseID, readSpecFile, readPayloadFile, collectCriteria, collectBody
 internal/
@@ -63,6 +65,8 @@ over `/api/v1/invariants` plus read-only analytics views (`insights`, `show`,
 `aviator verify add|ready|draft|remove` are subcommands too: the stacked Verify
 steps act on an existing review rather than submitting one, and stay hidden
 behind the Stacked Verify allowlist.
+`aviator attention list` sits under `aviator attention <r/N>` because both
+act on inbox attention: one PR's, or the whole inbox's.
 
 ## Commands
 
@@ -263,8 +267,12 @@ The CLI targets endpoints in the `mergeit` backend:
   the account doesn't copy GitHub comments). `POST` takes `{threads: [...]}`
   and applies each item on its own, answering `{results: [{ok, thread} |
   {ok: false, error, message}]}` in request order; it needs a user
-  credential. `gh_` items take one reply and `resolved`, at most 10 per
-  request, and post to GitHub as the caller; `unconfirmed` means it may have
+  credential. `gh_` items take one reply, its author and `resolved`, and a
+  `line` anchor opens a thread on a PR's diff, with one comment and its
+  author; at most 10 GitHub items, replies and line comments together, per
+  request, and they post to GitHub as the caller. A batch's line comments on
+  the same PR with the same `commit_sha` and `base_sha` post as one GitHub
+  review and apply or fail together. `unconfirmed` means it may have
   posted and must not be retried. `aviator comments apply` sends its file
   unchanged, waits up to 5 minutes for the answer since the server runs the
   whole batch first (a gateway can cut it off sooner: 30s on Aviator cloud),
@@ -324,6 +332,40 @@ The CLI targets endpoints in the `mergeit` backend:
   directories are never walked. Matching lives in `internal/specbits`:
   `paths` follow .gitignore rules, as `paths` in verify.yml do, through
   go-git's `plumbing/format/gitignore`.
+
+- `GET /api/v1/inbox` — for `aviator attention list`. `?sections=&limit=`,
+  `sections` comma-separated from `needs-review`, `returned`, `approved`,
+  `approved-by-me`, `waiting`, `drafts`, `queued` (default the first three),
+  `limit` 1 to 50 per section (default 10). Needs a user credential whose
+  Aviator user has a linked GitHub account (400 `no-github-user`). Answers
+  `{sections: [{name, count, pull_requests}]}`, every section in inbox order
+  with its full count, one per pull request as on the Slack home tab;
+  `pull_requests` is null for a section not asked for, else rows
+  `{repository, number, title, url, author, session: {number, url} | null,
+  has_attention, reason, waiting_since}`, longest waiting first. The human
+  view asks only for `needs-review`; `--json` leaves the default and adds
+  `has_more`.
+
+- `/api/v1/inbox/attention` — for `aviator attention`. Both methods name
+  pull requests by `pull_requests: [{repository, number}]` (`--repo` with
+  one or more `--pr`) or by `session` (the runbook number), which stands for
+  every open PR linked to it (400 `no-pull-request` when there is none).
+  `GET` takes them as `?org=&repo=&pull_number=` (comma-separated) or
+  `?session=`, with any token. `POST` takes `{..., give?, give_roles?,
+  remove?, done?}`, needs a user credential, and checks every PR before
+  changing any (404 for an unknown repo or PR, 400 `pull-request-closed` for
+  a merged or closed one). `give` and `remove` are GitHub logins; each change
+  applies on every PR where that person is the author or a reviewer, and one
+  who is neither on any of them is 400 `not-a-participant`. `give_roles`
+  holds `author` (`--author`) and/or `reviewers` (`--reviewers`, those who
+  haven't approved, other than the caller and anyone removed; 400
+  `no-reviewers` when no PR has any). `done` (`--remove me`) drops the
+  caller's own attention and needs the caller's Aviator user to have a
+  linked GitHub account (400 `no-github-user`). Removals apply after gives.
+  There's no actor, as with the GraphQL mutation, so when no reviewer is left
+  with attention it goes to the author whoever the caller is. Both answer
+  `{pull_requests: [{repository, number, url, attention: [{github_login,
+  role, has_attention, reason}]}]}`, author first in each.
 
 `POST` and `PATCH /api/v1/verify`, dismissals, cancel, and the listing are gated on
 `role="user"`: an account-scoped API token resolves to no role and gets a 403,

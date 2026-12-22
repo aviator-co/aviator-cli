@@ -209,7 +209,7 @@ aviator comments apply r/123 --file batch.json    # open, reply to, edit and res
 ```
 
 `aviator comments apply --help` has the batch format. Replying to or resolving
-a GitHub thread does it on the PR as you.
+a GitHub thread, or commenting on a line of the diff, does it on the PR as you.
 
 ### Submit evidence from your own run
 

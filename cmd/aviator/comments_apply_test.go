@@ -51,7 +51,7 @@ func TestCommentResultsFailures(t *testing.T) {
 		t.Errorf("retry warning %d times:\n%s", n, out)
 	}
 	want := "2 of 3 items failed; the other 1 applied, so send only the failed items again; " +
-		"check unconfirmed ones with `aviator comments show` first"
+		"check on the pull request whether unconfirmed ones posted before sending them again"
 	if err := commentResultsError(results); err == nil || err.Error() != want {
 		t.Errorf("err = %v, want %q", err, want)
 	}
