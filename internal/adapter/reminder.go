@@ -102,7 +102,7 @@ func sessionText(howToInstall string) string {
 		"For stacked or multi-PR work, /verify-submit decides which PRs share a review and " +
 		"asks the user; never submit one branch to cover a whole stack. " +
 		"If /verify-submit isn't available: " + howToInstall + " Until then, run " +
-		"`aviator skill verify-submit` and follow it."
+		"`aviator skill verify-submit` and follow it. " + reviewText
 }
 
 func isPRCommand(cmd string) bool {
