@@ -152,6 +152,9 @@ func TestSessionStartCarriesTheStandingInstruction(t *testing.T) {
 	if !strings.Contains(text, "/verify-submit") {
 		t.Errorf("instruction does not name the command: %q", text)
 	}
+	if !strings.Contains(text, "/aviator:verify-review") {
+		t.Errorf("instruction does not name the review skill: %q", text)
+	}
 	if !strings.Contains(text, "run /plugin install aviator") {
 		t.Errorf("instruction does not carry the agent's install hint: %q", text)
 	}
