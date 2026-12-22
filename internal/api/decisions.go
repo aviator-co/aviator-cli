@@ -54,23 +54,26 @@ type DecisionComment struct {
 // and never changes; Author is the author of the latest change. Either can be
 // null. The list carries CommentCount and no Comments; one decision, and the
 // decisions a POST returns, carry Comments in id order and no CommentCount.
+// RunbookNumber is set only on the account-wide search, whose results span
+// runbooks.
 type Decision struct {
-	ID           int               `json:"id"`
-	Type         string            `json:"type"`
-	Title        string            `json:"title"`
-	Summary      string            `json:"summary"`
-	Status       string            `json:"status"`
-	Outcome      string            `json:"outcome"`
-	SettledAt    string            `json:"settled_at"`
-	Resolution   string            `json:"resolution"`
-	Anchor       *DecisionAnchor   `json:"anchor"`
-	Repo         *DecisionRepo     `json:"repo"`
-	RaisedBy     *DecisionUser     `json:"raised_by"`
-	Author       *DecisionAuthor   `json:"author"`
-	CreatedAt    string            `json:"created_at"`
-	ModifiedAt   string            `json:"modified_at"`
-	CommentCount int               `json:"comment_count"`
-	Comments     []DecisionComment `json:"comments"`
+	ID            int               `json:"id"`
+	RunbookNumber int               `json:"runbook_number"`
+	Type          string            `json:"type"`
+	Title         string            `json:"title"`
+	Summary       string            `json:"summary"`
+	Status        string            `json:"status"`
+	Outcome       string            `json:"outcome"`
+	SettledAt     string            `json:"settled_at"`
+	Resolution    string            `json:"resolution"`
+	Anchor        *DecisionAnchor   `json:"anchor"`
+	Repo          *DecisionRepo     `json:"repo"`
+	RaisedBy      *DecisionUser     `json:"raised_by"`
+	Author        *DecisionAuthor   `json:"author"`
+	CreatedAt     string            `json:"created_at"`
+	ModifiedAt    string            `json:"modified_at"`
+	CommentCount  int               `json:"comment_count"`
+	Comments      []DecisionComment `json:"comments"`
 }
 
 // NumComments is the length of the thread, from Comments when the response

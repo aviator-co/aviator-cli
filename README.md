@@ -214,7 +214,16 @@ aviator decisions list r/123                  # a session's decisions
 aviator decisions list r/123 --status open    # only the open ones
 aviator decisions show r/123 7                # one decision with its comments
 aviator decisions apply r/123 --file batch.json   # record a batch, - reads stdin
+aviator decisions search "retry backoff"      # every session's decisions, best match first
+aviator decisions search --repo acme/web --status open --since 30d   # filters, newest first
 ```
+
+`search` looks across all of your account's sessions. With a query it ranks
+decisions by how closely their text or comment threads match it in meaning;
+without one it lists them most recently changed first. Filters (`--repo`,
+`--type`, `--outcome`, `--status`, `--raised-by`, `--raised-by-team`,
+`--owner-team`, `--since`, `--before`, `--path`) narrow either, and only
+decisions within your plan's decision history are searched.
 
 `apply` creates, changes, settles, reopens, and comments on decisions in one
 request, so either all of it is recorded or none of it is.
