@@ -67,6 +67,9 @@ var plugin = map[string]string{
 	"agent-plugins-main/aviator/skills/verify-submit/../../../../../etc/passwd": "x",
 	"agent-plugins-main/av-cli/skills/av-cli/SKILL.md":                          "other plugin",
 	"agent-plugins-main/README.md":                                              "readme",
+	"agent-plugins-main/onboarding/author.md":                                   "author steps",
+	"agent-plugins-main/onboarding/drafts/old.md":                               "x",
+	"agent-plugins-main/onboarding/notes.txt":                                   "x",
 }
 
 func TestFindWritesOnlyThePluginsSkills(t *testing.T) {
@@ -185,5 +188,85 @@ func TestFindFailsForAnArchiveWithoutSkills(t *testing.T) {
 	serve(t, map[string]string{"agent-plugins-main/README.md": "readme"}, &up)
 	if _, err := find(context.Background(), t.TempDir(), "decisions"); err == nil {
 		t.Fatal("want an error for an archive with no skills")
+	}
+}
+
+func TestFindWalkthrough(t *testing.T) {
+	up := true
+	serve(t, plugin, &up)
+	root := t.TempDir()
+
+	w, err := findWalkthrough(context.Background(), root, "author")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(w.Path)
+	if err != nil || string(got) != "author steps" {
+		t.Errorf("author.md = %q, %v; want author steps", got, err)
+	}
+	if _, err := findWalkthrough(context.Background(), root, "notes"); err == nil {
+		t.Error("want an error for a walkthrough that isn't markdown")
+	}
+	if _, err := findWalkthrough(context.Background(), root, "old"); err == nil {
+		t.Error("want an error for a walkthrough in a subdirectory")
+	}
+}
+
+func TestFindWalkthroughDownloadsACopyStoredWithoutWalkthroughsAgain(t *testing.T) {
+	withoutWalkthroughs := map[string]string{}
+	for name, body := range plugin {
+		if !strings.Contains(name, "/onboarding/") {
+			withoutWalkthroughs[name] = body
+		}
+	}
+	up := true
+	serve(t, withoutWalkthroughs, &up)
+	root := t.TempDir()
+	if _, err := find(context.Background(), root, "decisions"); err != nil {
+		t.Fatal(err)
+	}
+	// What a CLI from before walkthroughs left behind.
+	stored, _ := filepath.Glob(filepath.Join(root, "*", onboardingDir))
+	for _, d := range stored {
+		if err := os.RemoveAll(d); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Same ETag, so only a download that ignores it finds the walkthrough.
+	downloads := serve(t, plugin, &up)
+	w, err := findWalkthrough(context.Background(), root, "author")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if *downloads != 1 || w.FetchErr != nil {
+		t.Errorf("downloads = %d, FetchErr = %v; want one download and no error", *downloads, w.FetchErr)
+	}
+}
+
+func TestFindWalkthroughMissingUpstreamDoesNotDownloadEveryTime(t *testing.T) {
+	withoutWalkthroughs := map[string]string{}
+	for name, body := range plugin {
+		if !strings.Contains(name, "/onboarding/") {
+			withoutWalkthroughs[name] = body
+		}
+	}
+	up := true
+	downloads := serve(t, withoutWalkthroughs, &up)
+	root := t.TempDir()
+	for range 3 {
+		if _, err := findWalkthrough(context.Background(), root, "author"); err == nil {
+			t.Fatal("want an error for a walkthrough upstream doesn't have")
+		}
+	}
+	if *downloads != 1 {
+		t.Errorf("downloads = %d; want 1", *downloads)
+	}
+}
+
+func TestReadRejectsAnArchiveWithWalkthroughsButNoSkills(t *testing.T) {
+	archive := tarball(t, map[string]string{"agent-plugins-main/onboarding/author.md": "author steps"})
+	if _, _, err := read(bytes.NewReader(archive)); err == nil {
+		t.Error("want an error for an archive with no skills")
 	}
 }

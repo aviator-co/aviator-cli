@@ -134,6 +134,13 @@ The skills the hooks name come from the Aviator plugin in
 has it installed, the hooks point the agent at `aviator skill <name>`, which
 downloads the current skills and prints where the named one is.
 
+New to Verify? Ask your agent to run one of these, and it walks you through it:
+
+```bash
+aviator onboard author     # your first review, from picking a task to a reviewer
+aviator onboard reviewer   # your first review of someone else's PR
+```
+
 ### Submit for verification
 
 ```bash

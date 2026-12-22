@@ -79,6 +79,7 @@ func runInit(cmd *cobra.Command, _ []string) error {
 	} else {
 		printScopeNote(scope, written, agents)
 	}
+	printOnboardNote()
 	printPluginNote()
 	printAuthNote()
 	return nil
@@ -286,6 +287,12 @@ func printTeammateNote(agents []adapter.Adapter) {
 			fmt.Printf("    %s\n", note)
 		}
 	}
+}
+
+func printOnboardNote() {
+	fmt.Printf("\n%s New to Verify? In your agent, ask it to run `aviator onboard author`, and it\n",
+		colors.Faint("·"))
+	fmt.Println("  walks you through your first review.")
 }
 
 func printPluginNote() {
