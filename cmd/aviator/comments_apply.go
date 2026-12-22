@@ -53,12 +53,17 @@ var commentsApplyCmd = &cobra.Command{
 		"A line anchor comments on a line of a pull request's diff, on GitHub as\n" +
 		"you. commit_sha is the head commit of that diff. A removed line also takes\n" +
 		"side: left and base_sha, the base commit GitHub gives for the pull request\n" +
-		"(baseRefOid), not a local merge base. The item takes one comment and no\n" +
-		"resolved. Aviator keeps the author; GitHub is never told it. The line\n" +
-		"comments of a batch on the same pull request and commits post as one\n" +
-		"GitHub review, so they apply or fail together. A new line comment that\n" +
-		"fails as unconfirmed has no id to check: look for it on the pull request\n" +
-		"on GitHub before sending it again.\n" +
+		"(baseRefOid), not a local merge base, and its line is the old file's\n" +
+		"number. The item takes one comment and no resolved.\n" +
+		"\n" +
+		"The line comments of a batch on the same pull request with the same\n" +
+		"commit_sha and base_sha post as one GitHub review, so they apply or fail\n" +
+		"together. To keep added and removed lines in one review, send the same\n" +
+		"base_sha on all of them.\n" +
+		"\n" +
+		"Set an author on every line comment and GitHub reply an agent wrote:\n" +
+		"without one it shows as your own. Aviator keeps the author; GitHub is\n" +
+		"never told it.\n" +
 		"\n" +
 		"An item with an id changes the thread holding that comment, which can be\n" +
 		"any of its comments. A comment without an id is a reply; one with an id\n" +
@@ -77,11 +82,9 @@ var commentsApplyCmd = &cobra.Command{
 		"Aviator. resolved goes first and stays if the reply then fails. A\n" +
 		"conversation comment can't be resolved, and a reply to one starts a\n" +
 		"new thread. At most 10 GitHub items, replies and line comments\n" +
-		"together, go in one batch. An item\n" +
-		"that fails as unconfirmed may already be on GitHub: check it with\n" +
-		"`aviator comments show` instead of sending it again, or, for a reply\n" +
-		"to a conversation comment, which lands as its own thread, look for it\n" +
-		"in `aviator comments list`.\n" +
+		"together, go in one batch. An item that fails as unconfirmed may\n" +
+		"already be on GitHub, and Aviator may not have it yet: look for it on\n" +
+		"the pull request on GitHub before sending it again.\n" +
 		"\n" +
 		"Exits non-zero when any item failed. The server answers once the whole\n" +
 		"batch has run, which can take minutes with GitHub items, and a gateway\n" +
