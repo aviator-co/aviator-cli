@@ -336,7 +336,7 @@ var waiverRows = []api.InvariantWaiverRow{{
 	Review: api.InvariantReview{
 		RunbookNumber: 1288, URL: "https://app.aviator.co/r/1288",
 		Repositories: []api.Repository{{Org: "acme", Name: "web"}},
-		PullRequests: []api.LinkedPullRequest{{Number: 4821, URL: "https://github.com/acme/web/pull/4821", StepNumbers: []string{"1"}}},
+		PullRequests: []api.LinkedPullRequest{{Number: 4821, URL: "https://github.com/acme/web/pull/4821"}},
 	},
 	Invariant: api.InvariantSummary{ID: 42, Title: "HTTP handlers authenticate"},
 }}

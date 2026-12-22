@@ -1,7 +1,6 @@
 # aviator-cli
 
-`aviator` is Aviator's CLI for submitting verifications and creating runbooks
-over the Aviator REST API.
+`aviator` is Aviator's CLI for submitting verifications over the Aviator REST API.
 
 ## Install
 
@@ -68,12 +67,8 @@ Environment variables override the config file:
 
 ## Usage
 
-Two commands, two different jobs:
-
-- `aviator verify`: you wrote the code, Aviator verifies the PR against your
-  acceptance criteria.
-- `aviator runbook`: Aviator's agent writes the code from your spec and opens
-  its own PR.
+You write the code, and `aviator verify` has Aviator verify the PR against your
+acceptance criteria.
 
 ### Set up your agents
 
@@ -136,25 +131,6 @@ branch already has one.
 
 Pass `--json` to print the submission as a single JSON object
 (`id`, `url`, `working_branch`, `target_branch`, `criteria_count`) instead of the human summary.
-
-### Create a runbook
-
-Aviator's agent implements the spec and opens its own PR. For code you wrote
-yourself, use `aviator verify` instead.
-
-```bash
-aviator runbook \
-  --repo acme/web \
-  --intent "Migrate the settings page to the new design system" \
-  --spec ./spec.md \
-  --criteria "Settings page renders with the new components" \
-  --target-branch main
-```
-
-`--intent` is required; `--title`, `--spec`, `--criteria`/`--criteria-file`,
-`--target-branch`, and `--author-email` are optional. `--oneshot` is on by
-default. `--json` prints `id`, `url`, `status`, and `criteria_count` as a
-single JSON object.
 
 ### Find a session
 
@@ -233,7 +209,7 @@ aviator comments apply r/123 --file batch.json    # open, reply to, edit and res
 ```
 
 `aviator comments apply --help` has the batch format. Replying to or resolving
-a GitHub thread does it on the PR as you.
+a GitHub thread, or commenting on a line of the diff, does it on the PR as you.
 
 ### Submit evidence from your own run
 
