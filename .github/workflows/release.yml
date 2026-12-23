@@ -26,6 +26,7 @@ jobs:
     environment: release
     permissions:
       contents: "write"
+      id-token: "write"
     steps:
       # Checkout has to come first: the notify-deploy steps below are a local
       # action, so anything failing before this point reports nothing to Slack.
@@ -68,6 +69,20 @@ jobs:
         with:
           cache: false
           go-version-file: go.mod
+      # Windows signing turns on once the AZURE_* repo variables exist, like macOS notarization with its secrets.
+      - name: Log in to Azure for Windows signing
+        if: vars.AZURE_SIGNING_ACCOUNT != ''
+        uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Fetch jsign and a signing token
+        if: vars.AZURE_SIGNING_ACCOUNT != ''
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/jsign.jar" https://github.com/ebourg/jsign/releases/download/7.7/jsign-7.7.jar
+          echo "61045bff112a523422fc0a8aa90b45c3606666608ad07b180809adc25dea4db1  $RUNNER_TEMP/jsign.jar" | sha256sum -c -
+          az account get-access-token --resource https://codesigning.azure.net --query accessToken -o tsv > "$RUNNER_TEMP/azure-signing-token"
       - name: Run GoReleaser
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
@@ -78,6 +93,15 @@ jobs:
           AVIATOR_CO_HOMEBREW_REPO_SSH_KEY: ${{ secrets.AVIATOR_CO_HOMEBREW_REPO_SSH_KEY }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           FURY_TOKEN: ${{ secrets.FURY_PUSH_TOKEN }}
+          WINGET_GITHUB_TOKEN: ${{ secrets.WINGET_GITHUB_TOKEN }}
+          MACOS_SIGN_P12: ${{ secrets.MACOS_SIGN_P12 }}
+          MACOS_SIGN_PASSWORD: ${{ secrets.MACOS_SIGN_PASSWORD }}
+          MACOS_NOTARY_ISSUER_ID: ${{ secrets.MACOS_NOTARY_ISSUER_ID }}
+          MACOS_NOTARY_KEY_ID: ${{ secrets.MACOS_NOTARY_KEY_ID }}
+          MACOS_NOTARY_KEY: ${{ secrets.MACOS_NOTARY_KEY }}
+          AZURE_SIGNING_ENDPOINT: ${{ vars.AZURE_SIGNING_ENDPOINT }}
+          AZURE_SIGNING_ACCOUNT: ${{ vars.AZURE_SIGNING_ACCOUNT }}
+          AZURE_SIGNING_PROFILE: ${{ vars.AZURE_SIGNING_PROFILE }}
 
       - name: Notify release success
         uses: $/.github/actions/notify-deploy

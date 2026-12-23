@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 )
 
 const cursorShellTool = "Shell"
@@ -29,7 +30,13 @@ const cursorID = "cursor"
 
 func (cursorAgent) ID() string          { return cursorID }
 func (cursorAgent) DisplayName() string { return "Cursor" }
-func (cursorAgent) SetupNote() string   { return "" }
+func (cursorAgent) SetupNote(scope Scope) string {
+	if scope != ScopeTeam {
+		return ""
+	}
+	return "on Windows, also run `aviator init --scope self`: Cursor runs hooks there through " +
+		"PowerShell, which the repo's shared hooks don't support."
+}
 
 func (cursorAgent) Detect() bool {
 	info, err := os.Stat(cursorUserDir())
@@ -61,22 +68,27 @@ func (cursorAgent) HookFile(scope Scope, repoRoot string) string {
 }
 
 func (a cursorAgent) Install(scope Scope, repoRoot string) (Change, error) {
-	return installCursorHook(a.HookFile(scope, repoRoot))
+	return cursorLayoutFor(scope).install(a.HookFile(scope, repoRoot))
 }
 
 func (a cursorAgent) Uninstall(scope Scope, repoRoot string) (Change, error) {
-	return uninstallCursorHook(a.HookFile(scope, repoRoot))
+	return cursorLayoutFor(scope).uninstall(a.HookFile(scope, repoRoot))
+}
+
+// cursorLayoutFor writes PowerShell only to a Windows user's own hooks: a
+// committed file has one command for every teammate's OS, so it stays POSIX.
+func cursorLayoutFor(scope Scope) hookLayout {
+	if scope == ScopeSelf && runtime.GOOS == "windows" {
+		return cursorPowerShellLayout
+	}
+	return cursorLayout
 }
 
 const cursorInstall = "tell the user to install the aviator plugin from the " +
 	"aviator-co/agent-plugins marketplace in Cursor's plugin settings."
 
-func (cursorAgent) EmitSessionStart(stdout io.Writer, signedIn bool) error {
-	text := sessionText(cursorInstall)
-	if !signedIn {
-		text += " " + signInText
-	}
-	return emitCursorContext(stdout, text)
+func (cursorAgent) EmitSessionStart(stdout io.Writer, signedIn bool, updateNotice func() string) error {
+	return emitCursorContext(stdout, sessionContext(cursorInstall, signedIn, updateNotice()))
 }
 
 func (cursorAgent) EmitPreToolUse(stdin io.Reader, stdout io.Writer) error {
@@ -124,9 +136,6 @@ type cursorEntry struct {
 
 // cursorCallback runs from the project directory, since Cursor runs user-level
 // hooks from ~/.cursor, where the CLI can't find the repo's own config.
-//
-// TODO: support Windows. Cursor runs hooks there through PowerShell, which
-// can't parse these POSIX commands, so Cursor on Windows gets no reminders.
 func cursorCallback(subcommand string) string {
 	cd := `[ -n "$CURSOR_PROJECT_DIR" ] && cd "$CURSOR_PROJECT_DIR"; `
 	if subcommand != "session-start" {
@@ -139,21 +148,35 @@ func cursorCallback(subcommand string) string {
 		"; else echo " + shellQuote(string(missing)) + "; fi"
 }
 
-func desiredCursorEntry(ev hookEvent) cursorEntry {
-	return cursorEntry{Command: cursorCallback(ev.subcommand), Matcher: ev.matcher}
+// cursorPowerShellCallback is cursorCallback for Cursor on Windows.
+func cursorPowerShellCallback(subcommand string) string {
+	cd := "if ($env:CURSOR_PROJECT_DIR) { Set-Location $env:CURSOR_PROJECT_DIR }; "
+	if subcommand != "session-start" {
+		return cd + powershellCallback(cursorID, subcommand)
+	}
+	missing, _ := marshalNoHTML(map[string]string{"additional_context": missingCLIText})
+	failed, _ := marshalNoHTML(map[string]string{"additional_context": failedCLIText})
+	return cd + "if (Get-Command aviator -ErrorAction SilentlyContinue) { aviator hooks session-start --agent=" +
+		cursorID + " 2>$null; if ($LASTEXITCODE -ne 0) { " + psQuote(string(failed)) +
+		" } } else { " + psQuote(string(missing)) + " }"
 }
 
-var cursorLayout = hookLayout{
-	agentID: cursorID,
-	events:  cursorEvents,
-	flat:    true,
-	entry:   func(ev hookEvent) any { return desiredCursorEntry(ev) },
-	command: func(ev hookEvent) string { return cursorCallback(ev.subcommand) },
+func flatLayout(callback func(subcommand string) string) hookLayout {
+	return hookLayout{
+		agentID: cursorID,
+		events:  cursorEvents,
+		flat:    true,
+		entry: func(ev hookEvent) any {
+			return cursorEntry{Command: callback(ev.subcommand), Matcher: ev.matcher}
+		},
+		command: func(ev hookEvent) string { return callback(ev.subcommand) },
+	}
 }
 
-func installCursorHook(path string) (Change, error) { return cursorLayout.install(path) }
-
-func uninstallCursorHook(path string) (Change, error) { return cursorLayout.uninstall(path) }
+var (
+	cursorLayout           = flatLayout(cursorCallback)
+	cursorPowerShellLayout = flatLayout(cursorPowerShellCallback)
+)
 
 // cursorHooksRunHere reports whether this hook runs inside Cursor, which sets
 // CURSOR_VERSION for every hook including the Claude Code ones it imports, and
