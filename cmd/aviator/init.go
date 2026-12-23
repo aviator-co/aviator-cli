@@ -11,6 +11,7 @@ import (
 	"emperror.dev/errors"
 	"github.com/aviator-co/aviator-cli/internal/adapter"
 	"github.com/aviator-co/aviator-cli/internal/api"
+	"github.com/aviator-co/aviator-cli/internal/auth"
 	"github.com/aviator-co/aviator-cli/internal/git"
 	"github.com/aviator-co/aviator-cli/internal/utils/colors"
 	"github.com/mattn/go-isatty"
@@ -34,7 +35,8 @@ var initCmd = &cobra.Command{
 	Use:   "init",
 	Short: "Set up your AI agents to capture intent for Aviator Verify before a PR",
 	Long: "Set up AI coding agents to capture a change's intent and acceptance\n" +
-		"criteria for Aviator Verify as you open a PR.\n\n" +
+		"criteria for Aviator Verify as you open a PR. Signs you in first if you\n" +
+		"need to.\n\n" +
 		"The agent config is written into this repository, so committing it sets\n" +
 		"up your team too. --scope self writes your own agent config instead,\n" +
 		"covering every repository on this machine and leaving the working tree\n" +
@@ -55,7 +57,7 @@ func runInit(cmd *cobra.Command, _ []string) error {
 		return errNotInRepo
 	}
 
-	agents, err := gatherChoices(cmd.Context(), scope)
+	agents, err := gatherChoices(scope)
 	if err != nil {
 		if errors.Is(err, huh.ErrUserAborted) {
 			fmt.Println("Cancelled — nothing changed.")
@@ -67,6 +69,8 @@ func runInit(cmd *cobra.Command, _ []string) error {
 		fmt.Println("No agents selected — nothing to do.")
 		return nil
 	}
+
+	signedOut := signInIfNeeded(cmd.Context(), interactive(), runLogin)
 
 	fmt.Println()
 	written, err := installAgents(agents, scope, root)
@@ -81,7 +85,9 @@ func runInit(cmd *cobra.Command, _ []string) error {
 	}
 	printOnboardNote()
 	printPluginNote()
-	printAuthNote()
+	if signedOut {
+		printAuthNote()
+	}
 	return nil
 }
 
@@ -111,16 +117,13 @@ func installAgents(agents []adapter.Adapter, scope adapter.Scope, root string) (
 	return written, nil
 }
 
-// gatherChoices signs the user in and resolves which agents to set up. Nothing
-// has been written yet, so an abort here costs nothing.
-func gatherChoices(ctx context.Context, scope adapter.Scope) ([]adapter.Adapter, error) {
+// gatherChoices resolves which agents to set up. Nothing has been written yet,
+// so an abort here costs nothing.
+func gatherChoices(scope adapter.Scope) ([]adapter.Adapter, error) {
 	ask := interactive() && !initFlags.Yes
 	if ask {
 		fmt.Println("\nAviator Verify checks that your PRs do what they intend. This sets up your")
 		fmt.Println("coding agents to capture that intent as you open a PR.")
-		if err := offerLogin(ctx); err != nil {
-			return nil, err
-		}
 	}
 
 	if initFlags.Agents != "" {
@@ -132,28 +135,29 @@ func gatherChoices(ctx context.Context, scope adapter.Scope) ([]adapter.Adapter,
 	return askAgents(scope)
 }
 
-// offerLogin gets credentials in place before anything is written. A failed
+// signInIfNeeded reports whether the user still has to sign in. A failed
 // sign-in only warns, since the setup itself still works.
-func offerLogin(ctx context.Context) error {
-	if api.HasCredentials() {
-		return nil
+func signInIfNeeded(ctx context.Context, terminal bool, login func(context.Context) error) bool {
+	err := api.CheckSignIn(ctx)
+	switch {
+	case err == nil:
+		return false
+	case !needsSignIn(err):
+		fmt.Printf("%s couldn't check your sign-in: %v\n", colors.Warning("!"), err)
+		return false
+	case !terminal:
+		return true
 	}
-	signIn := true
-	err := huh.NewConfirm().
-		Title("Sign in to Aviator?").
-		Description("Verify needs credentials before your agents can submit anything.").
-		Value(&signIn).
-		Run()
-	if err != nil {
-		return err
-	}
-	if !signIn {
-		return nil
-	}
-	if err := runLogin(ctx); err != nil {
+	fmt.Println("\nNew to Aviator? Sign up in the browser, then run `aviator init` again.")
+	if err := login(ctx); err != nil {
 		fmt.Printf("%s sign-in failed: %v\n", colors.Warning("!"), err)
+		return true
 	}
-	return nil
+	return false
+}
+
+func needsSignIn(err error) bool {
+	return errors.Is(err, api.ErrNoAPIToken) || errors.Is(err, auth.ErrSessionExpired)
 }
 
 func askAgents(scope adapter.Scope) ([]adapter.Adapter, error) {
@@ -302,10 +306,7 @@ func printPluginNote() {
 }
 
 func printAuthNote() {
-	if api.HasCredentials() {
-		return
-	}
-	fmt.Printf("\n%s Verify still needs credentials — run `aviator login`, "+
+	fmt.Printf("\n%s Not signed in yet. Run `aviator init` again in a terminal, "+
 		"or set AVIATOR_API_TOKEN.\n", colors.Warning("!"))
 }
 
@@ -329,5 +330,6 @@ func init() {
 		"team (committed to this repo, the default), self (your config, every repo) or local (just you, this repo)")
 	initCmd.Flags().StringVar(&initFlags.Agents, "agents", "",
 		"comma-separated agent ids (default: all supported for team, detected otherwise)")
-	initCmd.Flags().BoolVar(&initFlags.Yes, "yes", false, "skip prompts")
+	initCmd.Flags().BoolVar(&initFlags.Yes, "yes", false,
+		"skip the questions; in a terminal, still opens your browser if you need to sign in")
 }

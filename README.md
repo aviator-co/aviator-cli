@@ -63,9 +63,21 @@ every 4 hours per release.
 `aviator upgrade` re-runs the install script for an install-script install and
 names the right command for any other.
 
+## Get started
+
+Run this in your repository:
+
+```bash
+aviator init
+```
+
+It signs you in through your browser and
+[sets up your coding agents](#set-up-your-agents).
+
 ## Authentication
 
-Sign in through your browser:
+`aviator init` signs you in if you need to. To sign in without setting up
+agents:
 
 ```bash
 aviator login

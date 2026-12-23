@@ -36,6 +36,16 @@ func HasCredentials() bool {
 	return err == nil
 }
 
+// CheckSignIn returns why no token could be had, renewing an expired session first.
+func CheckSignIn(ctx context.Context) error {
+	source, err := resolveTokenSource()
+	if err != nil {
+		return err
+	}
+	_, err = source.Token(ctx)
+	return err
+}
+
 // resolveTokenSource picks credentials in precedence order: a statically
 // configured token (environment or config file) first, then the stored OAuth
 // session.
