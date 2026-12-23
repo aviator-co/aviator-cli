@@ -40,7 +40,7 @@ var editCmd = &cobra.Command{
 		"When a criterion is wrong: " + docsResults + "#the-criterion-is-wrong",
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		runbookNumber, err := parseRunbookID(args[0])
+		reviewNumber, err := parseReviewID(args[0])
 		if err != nil {
 			return err
 		}
@@ -63,7 +63,7 @@ var editCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		resp, err := client.EditVerify(cmd.Context(), runbookNumber, api.EditVerifyRequest{
+		resp, err := client.EditVerify(cmd.Context(), reviewNumber, api.EditVerifyRequest{
 			Intent:             editFlags.Intent,
 			Title:              title,
 			AcceptanceCriteria: criteria,
@@ -78,7 +78,7 @@ var editCmd = &cobra.Command{
 			return printJSON(newEditJSON(resp))
 		}
 
-		id := formatRunbookID(resp.RunbookNumber)
+		id := formatReviewID(resp.ReviewNumber)
 		fmt.Printf("%s %s updated%s\n", colors.Success("✓"), id, formatVersion(resp.Version))
 		if name := deref(resp.PreviewConfigName); editFlags.Preview != "" && name != "" {
 			fmt.Printf("  Preview config: %s\n", name)
@@ -112,7 +112,7 @@ type editJSON struct {
 
 func newEditJSON(resp *api.VerifySession) editJSON {
 	return editJSON{
-		sessionRef:        newSessionRef(resp.RunbookNumber, resp.URL),
+		sessionRef:        newSessionRef(resp.ReviewNumber, resp.URL),
 		Intent:            resp.Intent,
 		Title:             resp.Title,
 		Version:           resp.Version,

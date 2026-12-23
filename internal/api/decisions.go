@@ -49,7 +49,7 @@ type DecisionComment struct {
 }
 
 // Decision is a question, possible bug, risk, or choice raised about a
-// runbook's pull request. Status is open or settled; Outcome, SettledAt, and
+// review's pull request. Status is open or settled; Outcome, SettledAt, and
 // Resolution are set once it is settled. RaisedBy is the user who created it
 // and never changes; Author is the author of the latest change. Either can be
 // null. The list carries CommentCount and no Comments; one decision, and the
@@ -91,7 +91,7 @@ type ListDecisionsParams struct {
 	PerPage int
 }
 
-// ListDecisionsResponse is one page of a runbook's decisions, in id order.
+// ListDecisionsResponse is one page of a review's decisions, in id order.
 type ListDecisionsResponse struct {
 	Decisions []Decision `json:"decisions"`
 	Page      int        `json:"page"`
@@ -99,9 +99,9 @@ type ListDecisionsResponse struct {
 	HasMore   bool       `json:"has_more"`
 }
 
-// ListDecisions fetches one page of a runbook's decisions, without comments.
+// ListDecisions fetches one page of a review's decisions, without comments.
 func (c *Client) ListDecisions(
-	ctx context.Context, runbookNumber int, params ListDecisionsParams,
+	ctx context.Context, reviewNumber int, params ListDecisionsParams,
 ) (*ListDecisionsResponse, error) {
 	query := url.Values{}
 	if params.Status != "" {
@@ -114,16 +114,16 @@ func (c *Client) ListDecisions(
 		query.Set("per_page", strconv.Itoa(params.PerPage))
 	}
 	var out ListDecisionsResponse
-	if err := c.getJSON(ctx, decisionsPath(runbookNumber), query, &out); err != nil {
+	if err := c.getJSON(ctx, decisionsPath(reviewNumber), query, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
 }
 
 // GetDecision fetches one decision with its comment thread.
-func (c *Client) GetDecision(ctx context.Context, runbookNumber, decisionID int) (*Decision, error) {
+func (c *Client) GetDecision(ctx context.Context, reviewNumber, decisionID int) (*Decision, error) {
 	var out Decision
-	if err := c.getJSON(ctx, decisionPath(runbookNumber, decisionID), nil, &out); err != nil {
+	if err := c.getJSON(ctx, decisionPath(reviewNumber, decisionID), nil, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
@@ -139,18 +139,18 @@ type ApplyDecisionsResponse struct {
 // /api/v1/verify/<n>/decisions as is. The server validates it strictly and
 // applies it all or nothing; decoding and re-encoding it here would drop
 // nulls, zero ids, and unknown keys before the server could see them.
-func (c *Client) ApplyDecisions(ctx context.Context, runbookNumber int, body []byte) (*ApplyDecisionsResponse, error) {
+func (c *Client) ApplyDecisions(ctx context.Context, reviewNumber int, body []byte) (*ApplyDecisionsResponse, error) {
 	var out ApplyDecisionsResponse
-	if err := c.doPayload(ctx, http.MethodPost, decisionsPath(runbookNumber), body, &out); err != nil {
+	if err := c.doPayload(ctx, http.MethodPost, decisionsPath(reviewNumber), body, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
 }
 
-func decisionsPath(runbookNumber int) string {
-	return fmt.Sprintf("/api/v1/verify/%d/decisions", runbookNumber)
+func decisionsPath(reviewNumber int) string {
+	return fmt.Sprintf("/api/v1/verify/%d/decisions", reviewNumber)
 }
 
-func decisionPath(runbookNumber, decisionID int) string {
-	return fmt.Sprintf("%s/%d", decisionsPath(runbookNumber), decisionID)
+func decisionPath(reviewNumber, decisionID int) string {
+	return fmt.Sprintf("%s/%d", decisionsPath(reviewNumber), decisionID)
 }

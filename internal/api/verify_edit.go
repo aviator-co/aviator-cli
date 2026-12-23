@@ -18,7 +18,7 @@ type EditVerifyRequest struct {
 // VerifySession is the session shape returned by PATCH /api/v1/verify/<n>.
 // AcceptanceCriteria includes baseline-invariant criteria as raw text.
 type VerifySession struct {
-	RunbookNumber      int      `json:"runbook_number"`
+	ReviewNumber       int      `json:"runbook_number"`
 	URL                string   `json:"url"`
 	WorkingBranch      string   `json:"working_branch"`
 	TargetBranch       string   `json:"target_branch"`
@@ -31,9 +31,9 @@ type VerifySession struct {
 
 // EditVerify updates a session's intent or title and/or replaces its acceptance criteria.
 func (c *Client) EditVerify(
-	ctx context.Context, runbookNumber int, req EditVerifyRequest,
+	ctx context.Context, reviewNumber int, req EditVerifyRequest,
 ) (*VerifySession, error) {
-	path := fmt.Sprintf("/api/v1/verify/%d", runbookNumber)
+	path := fmt.Sprintf("/api/v1/verify/%d", reviewNumber)
 	var out VerifySession
 	if err := c.patchJSON(ctx, path, req, &out); err != nil {
 		return nil, err

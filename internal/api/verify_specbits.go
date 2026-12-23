@@ -45,11 +45,11 @@ type SpecbitSetResponse struct {
 // SubmitSpecbits sends body, a whole specbit set, to PUT
 // /api/v1/verify/<n>/specbits as is. The server's strict models validate it,
 // and a Go round trip would drop the unknown keys they reject.
-func (c *Client) SubmitSpecbits(ctx context.Context, runbookNumber int, body []byte) (*SpecbitSetResponse, error) {
+func (c *Client) SubmitSpecbits(ctx context.Context, reviewNumber int, body []byte) (*SpecbitSetResponse, error) {
 	var out SpecbitSetResponse
-	err := c.doPayload(ctx, http.MethodPut, specbitsPath(runbookNumber), body, &out)
+	err := c.doPayload(ctx, http.MethodPut, specbitsPath(reviewNumber), body, &out)
 	if IsMissingRoute(err) {
-		return c.submitArtifacts(ctx, runbookNumber, body)
+		return c.submitArtifacts(ctx, reviewNumber, body)
 	}
 	if err != nil {
 		return nil, err
@@ -59,11 +59,11 @@ func (c *Client) SubmitSpecbits(ctx context.Context, runbookNumber int, body []b
 
 // GetSpecbits fetches a session's current specbit set. SpecbitSet is nil
 // when nothing has been submitted.
-func (c *Client) GetSpecbits(ctx context.Context, runbookNumber int) (*SpecbitSetResponse, error) {
+func (c *Client) GetSpecbits(ctx context.Context, reviewNumber int) (*SpecbitSetResponse, error) {
 	var out SpecbitSetResponse
-	err := c.getJSON(ctx, specbitsPath(runbookNumber), nil, &out)
+	err := c.getJSON(ctx, specbitsPath(reviewNumber), nil, &out)
 	if IsMissingRoute(err) {
-		return c.getArtifacts(ctx, runbookNumber)
+		return c.getArtifacts(ctx, reviewNumber)
 	}
 	if err != nil {
 		return nil, err
@@ -71,6 +71,6 @@ func (c *Client) GetSpecbits(ctx context.Context, runbookNumber int) (*SpecbitSe
 	return &out, nil
 }
 
-func specbitsPath(runbookNumber int) string {
-	return fmt.Sprintf("/api/v1/verify/%d/specbits", runbookNumber)
+func specbitsPath(reviewNumber int) string {
+	return fmt.Sprintf("/api/v1/verify/%d/specbits", reviewNumber)
 }

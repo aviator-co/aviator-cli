@@ -42,7 +42,7 @@ var commentsListCmd = &cobra.Command{
 	Short: "List a session's comment threads (e.g. aviator comments list r/123 --status open)",
 	Args:  cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		runbookNumber, err := parseRunbookID(args[0])
+		reviewNumber, err := parseReviewID(args[0])
 		if err != nil {
 			return err
 		}
@@ -51,7 +51,7 @@ var commentsListCmd = &cobra.Command{
 			return err
 		}
 		f := &commentsListFlags
-		resp, err := client.ListComments(cmd.Context(), runbookNumber, api.ListCommentsParams{
+		resp, err := client.ListComments(cmd.Context(), reviewNumber, api.ListCommentsParams{
 			Status:  f.Status,
 			Source:  f.Source,
 			Page:    f.Page,
@@ -61,7 +61,7 @@ var commentsListCmd = &cobra.Command{
 			return commentsError(err)
 		}
 		if commentsFlags.JSON {
-			out := newCommentThreadListJSON(runbookNumber, resp.Threads)
+			out := newCommentThreadListJSON(reviewNumber, resp.Threads)
 			out.HasMore = &resp.HasMore
 			out.GithubSyncedAt = resp.GithubSyncedAt
 			return printJSON(out)
@@ -70,7 +70,7 @@ var commentsListCmd = &cobra.Command{
 			fmt.Println(colors.Faint(githubNotSyncedWarning))
 		}
 		if len(resp.Threads) == 0 {
-			fmt.Println(noCommentsMessage(runbookNumber))
+			fmt.Println(noCommentsMessage(reviewNumber))
 			return nil
 		}
 		fmt.Print(formatCommentThreadTable(resp.Threads))
@@ -87,7 +87,7 @@ const githubNotSyncedWarning = "GitHub comments may be missing: not copied yet, 
 
 // noCommentsMessage says what was listed, and past the last page says that
 // instead, since "no threads" there would be a lie.
-func noCommentsMessage(runbookNumber int) string {
+func noCommentsMessage(reviewNumber int) string {
 	f := &commentsListFlags
 	if f.Page > 1 {
 		return fmt.Sprintf("Nothing on page %d, the listing ends before it. Try a lower --page.", f.Page)
@@ -103,7 +103,7 @@ func noCommentsMessage(runbookNumber int) string {
 		kind = append(kind, "GitHub")
 	}
 	kind = append(kind, "comment threads")
-	return fmt.Sprintf("No %s on %s.", strings.Join(kind, " "), formatRunbookID(runbookNumber))
+	return fmt.Sprintf("No %s on %s.", strings.Join(kind, " "), formatReviewID(reviewNumber))
 }
 
 var commentsShowCmd = &cobra.Command{
@@ -111,7 +111,7 @@ var commentsShowCmd = &cobra.Command{
 	Short: "Show the thread holding a comment (av_<n> or gh_<n>) with all its comments",
 	Args:  cobra.ExactArgs(2),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		runbookNumber, err := parseRunbookID(args[0])
+		reviewNumber, err := parseReviewID(args[0])
 		if err != nil {
 			return err
 		}
@@ -123,7 +123,7 @@ var commentsShowCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		thread, err := client.GetCommentThread(cmd.Context(), runbookNumber, commentID)
+		thread, err := client.GetCommentThread(cmd.Context(), reviewNumber, commentID)
 		if err != nil {
 			return commentsError(err)
 		}

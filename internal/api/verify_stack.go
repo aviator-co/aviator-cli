@@ -33,10 +33,10 @@ type AddVerifyPRRequest struct {
 
 // AddVerifyPR adds PRs to a stacked session, draft or ready.
 func (c *Client) AddVerifyPR(
-	ctx context.Context, runbookNumber int, req AddVerifyPRRequest,
+	ctx context.Context, reviewNumber int, req AddVerifyPRRequest,
 ) (*StackedVerifySession, error) {
 	var out StackedVerifySession
-	if err := c.postJSON(ctx, verifyStackPath(runbookNumber, "prs"), req, &out); err != nil {
+	if err := c.postJSON(ctx, verifyStackPath(reviewNumber, "prs"), req, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
@@ -44,10 +44,10 @@ func (c *Client) AddVerifyPR(
 
 // MarkVerifyReady marks a draft stacked session ready. It starts no run.
 func (c *Client) MarkVerifyReady(
-	ctx context.Context, runbookNumber int,
+	ctx context.Context, reviewNumber int,
 ) (*StackedVerifySession, error) {
 	var out StackedVerifySession
-	if err := c.postJSON(ctx, verifyStackPath(runbookNumber, "ready"), struct{}{}, &out); err != nil {
+	if err := c.postJSON(ctx, verifyStackPath(reviewNumber, "ready"), struct{}{}, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
@@ -66,24 +66,24 @@ type RemoveVerifyPRsRequest struct {
 
 // RemoveVerifyPRs takes PRs out of a stacked session, which stays open.
 func (c *Client) RemoveVerifyPRs(
-	ctx context.Context, runbookNumber int, req RemoveVerifyPRsRequest,
+	ctx context.Context, reviewNumber int, req RemoveVerifyPRsRequest,
 ) (*StackedVerifySession, error) {
 	var out StackedVerifySession
-	if err := c.postJSON(ctx, verifyStackPath(runbookNumber, "prs/remove"), req, &out); err != nil {
+	if err := c.postJSON(ctx, verifyStackPath(reviewNumber, "prs/remove"), req, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
 }
 
 // NewStackedVerifyRequest is the body for POST /api/v1/verify/stack.
-// FromRunbookNumber links the new session to the one its PRs were removed from.
+// FromReviewNumber links the new session to the one its PRs were removed from.
 type NewStackedVerifyRequest struct {
-	Repository        Repository `json:"repository"`
-	PRNumbers         []int      `json:"pr_numbers"`
-	Intent            string     `json:"intent"`
-	Title             string     `json:"title,omitempty"`
-	Criteria          []string   `json:"criteria"`
-	FromRunbookNumber *int       `json:"from_runbook_number,omitempty"`
+	Repository       Repository `json:"repository"`
+	PRNumbers        []int      `json:"pr_numbers"`
+	Intent           string     `json:"intent"`
+	Title            string     `json:"title,omitempty"`
+	Criteria         []string   `json:"criteria"`
+	FromReviewNumber *int       `json:"from_runbook_number,omitempty"`
 }
 
 // NewStackedVerify opens a ready stacked session holding the PRs. It starts
@@ -98,6 +98,6 @@ func (c *Client) NewStackedVerify(
 	return &out, nil
 }
 
-func verifyStackPath(runbookNumber int, action string) string {
-	return fmt.Sprintf("/api/v1/verify/%d/%s", runbookNumber, action)
+func verifyStackPath(reviewNumber int, action string) string {
+	return fmt.Sprintf("/api/v1/verify/%d/%s", reviewNumber, action)
 }

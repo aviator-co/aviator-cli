@@ -28,10 +28,10 @@ type InvariantSummary struct {
 
 // InvariantReview is the review session an invariant was applied on.
 type InvariantReview struct {
-	RunbookNumber int                 `json:"runbook_number"`
-	URL           string              `json:"url"`
-	Repositories  []Repository        `json:"repositories"`
-	PullRequests  []LinkedPullRequest `json:"pull_requests"`
+	ReviewNumber int                 `json:"runbook_number"`
+	URL          string              `json:"url"`
+	Repositories []Repository        `json:"repositories"`
+	PullRequests []LinkedPullRequest `json:"pull_requests"`
 }
 
 // InvariantUser is who waived an invariant. Email is nil for a deleted user;

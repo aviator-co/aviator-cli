@@ -10,13 +10,13 @@ import (
 func TestFormatSessions(t *testing.T) {
 	out := formatSessions([]api.SessionSummary{
 		{
-			RunbookNumber: 42,
+			ReviewNumber:  42,
 			WorkingBranch: "feature/banner",
 			PullRequests: []api.LinkedPullRequest{
 				{Number: 1201}, {Number: 1202},
 			},
 		},
-		{RunbookNumber: 41},
+		{ReviewNumber: 41},
 	}, false, 1)
 
 	lines := strings.Split(strings.TrimRight(out, "\n"), "\n")
@@ -43,7 +43,7 @@ func TestFormatSessions(t *testing.T) {
 
 // A truncated listing has to say which page comes next.
 func TestFormatSessionsSaysWhenItIsTruncated(t *testing.T) {
-	one := []api.SessionSummary{{RunbookNumber: 1}}
+	one := []api.SessionSummary{{ReviewNumber: 1}}
 	if out := formatSessions(one, true, 2); !strings.Contains(out, "--page 3") {
 		t.Errorf("truncated listing does not name the next page: %q", out)
 	}
@@ -54,11 +54,11 @@ func TestFormatSessionsSaysWhenItIsTruncated(t *testing.T) {
 
 func TestNewSessionsJSON(t *testing.T) {
 	out := newSessionsJSON([]api.SessionSummary{{
-		RunbookNumber:  42,
-		URL:            "https://app.aviator.co/r/42",
-		WorkingBranch:  "feature/banner",
-		RunbookVersion: ptr(3),
-		PullRequests:   []api.LinkedPullRequest{{Number: 1201}},
+		ReviewNumber:  42,
+		URL:           "https://app.aviator.co/r/42",
+		WorkingBranch: "feature/banner",
+		ReviewVersion: ptr(3),
+		PullRequests:  []api.LinkedPullRequest{{Number: 1201}},
 	}}, true)
 
 	if len(out.Sessions) != 1 || !out.HasMore {
@@ -72,8 +72,8 @@ func TestNewSessionsJSON(t *testing.T) {
 		t.Errorf("pull_requests = %v", got.PullRequests)
 	}
 	// `aviator edit --expected-version` takes this one.
-	if got.Version == nil || *got.Version != 3 || got.RunbookVersion == nil || *got.RunbookVersion != 3 {
-		t.Errorf("version = %v, runbook_version = %v", got.Version, got.RunbookVersion)
+	if got.Version == nil || *got.Version != 3 || got.ReviewVersion == nil || *got.ReviewVersion != 3 {
+		t.Errorf("version = %v, runbook_version = %v", got.Version, got.ReviewVersion)
 	}
 }
 

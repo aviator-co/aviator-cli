@@ -25,7 +25,7 @@ var showCmd = &cobra.Command{
 	Short:   "Show a review session (e.g. aviator show r/123)",
 	Args:    cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		runbookNumber, err := parseRunbookID(args[0])
+		reviewNumber, err := parseReviewID(args[0])
 		if err != nil {
 			return err
 		}
@@ -33,11 +33,11 @@ var showCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		detail, err := client.GetRunbookDetail(cmd.Context(), runbookNumber, nil)
+		detail, err := client.GetSessionDetail(cmd.Context(), reviewNumber, nil)
 		if err != nil {
 			return err
 		}
-		runs, moreRuns, runsErr := client.ListVerifyRuns(cmd.Context(), runbookNumber, showRunsLimit)
+		runs, moreRuns, runsErr := client.ListVerifyRuns(cmd.Context(), reviewNumber, showRunsLimit)
 		if runsErr != nil {
 			fmt.Fprintf(os.Stderr, "%s couldn't list runs: %v\n", colors.Warning("warning:"), runsErr)
 		}
@@ -48,7 +48,7 @@ var showCmd = &cobra.Command{
 			}
 			return printJSON(out)
 		}
-		fmt.Print(formatRunbookDetail(detail, runs, moreRuns))
+		fmt.Print(formatSessionDetail(detail, runs, moreRuns))
 		return nil
 	},
 }
@@ -69,8 +69,8 @@ func printJSON(v any) error {
 	return nil
 }
 
-// formatRunbookDetail renders a session detail as a short human summary.
-func formatRunbookDetail(d *api.RunbookDetail, runs []api.VerificationRun, moreRuns bool) string {
+// formatSessionDetail renders a session detail as a short human summary.
+func formatSessionDetail(d *api.SessionDetail, runs []api.VerificationRun, moreRuns bool) string {
 	var b strings.Builder
 	b.WriteString(formatDetailHeader(d))
 
@@ -83,12 +83,12 @@ func formatRunbookDetail(d *api.RunbookDetail, runs []api.VerificationRun, moreR
 	if len(d.SplitInto) > 0 {
 		ids := make([]string, len(d.SplitInto))
 		for i, n := range d.SplitInto {
-			ids[i] = formatRunbookID(n)
+			ids[i] = formatReviewID(n)
 		}
 		fmt.Fprintf(&b, "  Split into: %s\n", strings.Join(ids, ", "))
 	}
 	if d.SplitFrom != nil {
-		fmt.Fprintf(&b, "  Split from: %s\n", formatRunbookID(*d.SplitFrom))
+		fmt.Fprintf(&b, "  Split from: %s\n", formatReviewID(*d.SplitFrom))
 	}
 
 	if title := deref(d.Title); title != "" {
@@ -98,7 +98,7 @@ func formatRunbookDetail(d *api.RunbookDetail, runs []api.VerificationRun, moreR
 		fmt.Fprintf(&b, "  Intent: %s\n", intent)
 	}
 
-	if s := d.RunbookState; s != nil {
+	if s := d.Branches; s != nil {
 		fmt.Fprintf(&b, "  Branch: %s -> %s\n",
 			branchOr(s.WorkingBranch), branchOr(s.TargetBranch))
 	}
@@ -144,7 +144,7 @@ func formatRuns(runs []api.VerificationRun, more bool, reviewURL string) string 
 	for _, r := range runs {
 		fmt.Fprintf(w, "    %d\t%s\t%s\t%d/%d passed\t%s\t%s\n",
 			r.ID, r.Status, orDash(shortSHA(deref(r.CommitSHA))),
-			r.CriteriaPassed, r.CriteriaTotal, formatRunVersion(r.RunbookVersion), formatRelativeTime(r.CreatedAt))
+			r.CriteriaPassed, r.CriteriaTotal, formatRunVersion(r.ReviewVersion), formatRelativeTime(r.CreatedAt))
 	}
 	_ = w.Flush()
 	if more {
@@ -168,10 +168,10 @@ func formatRelativeTime(ts string) string {
 	return humanize.Time(t)
 }
 
-// formatDetailHeader renders the one-line runbook identity header.
-func formatDetailHeader(d *api.RunbookDetail) string {
+// formatDetailHeader renders the one-line review identity header.
+func formatDetailHeader(d *api.SessionDetail) string {
 	return fmt.Sprintf("%s %s%s — %s\n",
-		colors.Success("✓"), formatRunbookID(d.RunbookNumber), formatVersion(d.RunbookVersion), d.URL)
+		colors.Success("✓"), formatReviewID(d.ReviewNumber), formatVersion(d.ReviewVersion), d.URL)
 }
 
 // formatVerification renders a verification run as indented summary lines.
@@ -252,7 +252,7 @@ type showJSON struct {
 	sessionRef
 	Version *int `json:"version"`
 	// TODO: drop once the verify-submit skill reads version instead.
-	RunbookVersion     *int              `json:"runbook_version"`
+	ReviewVersion      *int              `json:"runbook_version"`
 	Title              *string           `json:"title"`
 	Intent             string            `json:"intent"`
 	WorkingBranch      string            `json:"working_branch"`
@@ -288,11 +288,11 @@ type handleJSON struct {
 	BaselineInvariantID *int    `json:"baseline_invariant_id"`
 }
 
-func newShowJSON(d *api.RunbookDetail, runs []api.VerificationRun, moreRuns bool) showJSON {
+func newShowJSON(d *api.SessionDetail, runs []api.VerificationRun, moreRuns bool) showJSON {
 	out := showJSON{
-		sessionRef:         newSessionRef(d.RunbookNumber, d.URL),
-		Version:            d.RunbookVersion,
-		RunbookVersion:     d.RunbookVersion,
+		sessionRef:         newSessionRef(d.ReviewNumber, d.URL),
+		Version:            d.ReviewVersion,
+		ReviewVersion:      d.ReviewVersion,
 		Title:              d.Title,
 		Intent:             deref(d.Intent),
 		PullRequests:       make([]pullRequestJSON, 0, len(d.PullRequests)),
@@ -311,13 +311,13 @@ func newShowJSON(d *api.RunbookDetail, runs []api.VerificationRun, moreRuns bool
 		out.Runs = append(out.Runs, newRunJSON(&runs[i]))
 	}
 	if d.SplitFrom != nil {
-		from := formatRunbookID(*d.SplitFrom)
+		from := formatReviewID(*d.SplitFrom)
 		out.SplitFrom = &from
 	}
 	for _, n := range d.SplitInto {
-		out.SplitInto = append(out.SplitInto, formatRunbookID(n))
+		out.SplitInto = append(out.SplitInto, formatReviewID(n))
 	}
-	if s := d.RunbookState; s != nil {
+	if s := d.Branches; s != nil {
 		out.WorkingBranch, out.TargetBranch = deref(s.WorkingBranch), deref(s.TargetBranch)
 	}
 	for _, pr := range d.PullRequests {
@@ -365,7 +365,7 @@ func newRunJSON(r *api.VerificationRun) runJSON {
 		RunID:         r.ID,
 		Status:        r.Status,
 		CommitSHA:     r.CommitSHA,
-		Version:       r.RunbookVersion,
+		Version:       r.ReviewVersion,
 		Total:         r.CriteriaTotal,
 		Passed:        r.CriteriaPassed,
 		Failed:        r.CriteriaFailed,

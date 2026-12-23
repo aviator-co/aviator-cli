@@ -11,10 +11,10 @@ func TestFormatScenarios(t *testing.T) {
 	sha, key, reason, label := "abcdef1234", "k1", "give_up", "Run trace"
 	invariant := 42
 	out := formatScenarios(&api.VerifyScenarios{
-		RunbookNumber: 123,
-		RunID:         900,
-		RunStatus:     "failed",
-		CommitSHA:     &sha,
+		ReviewNumber: 123,
+		RunID:        900,
+		RunStatus:    "failed",
+		CommitSHA:    &sha,
 		ScenarioRuns: []api.ScenarioRun{{
 			Status:            "failed",
 			TerminationReason: &reason,
@@ -42,9 +42,9 @@ func TestFormatScenarios(t *testing.T) {
 func TestScenariosJSON(t *testing.T) {
 	key, started := "k1", "2026-10-02T20:24:50Z"
 	got := decodeJSON(t, newScenariosJSON(&api.VerifyScenarios{
-		RunbookNumber: 123,
-		RunID:         900,
-		RunStatus:     "passed",
+		ReviewNumber: 123,
+		RunID:        900,
+		RunStatus:    "passed",
 		ScenarioRuns: []api.ScenarioRun{{
 			Status:    "completed",
 			StartedAt: &started,

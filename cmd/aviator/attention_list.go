@@ -140,7 +140,7 @@ func formatInbox(resp *api.InboxResponse) string {
 		for _, pr := range s.PullRequests {
 			session := ""
 			if pr.Session != nil {
-				session = formatRunbookID(pr.Session.Number)
+				session = formatReviewID(pr.Session.Number)
 			}
 			fmt.Fprintf(w, "  %s/%s#%d\t%s\t%s\t%s\n",
 				pr.Repository.Org, pr.Repository.Name, pr.Number, pr.Author, session, pr.Title)

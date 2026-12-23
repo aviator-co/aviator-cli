@@ -20,7 +20,7 @@ type SubmitVerifyRequest struct {
 
 // SubmitVerifyResponse is the response from POST /api/v1/verify.
 type SubmitVerifyResponse struct {
-	RunbookNumber      int      `json:"runbook_number"`
+	ReviewNumber       int      `json:"runbook_number"`
 	URL                string   `json:"url"`
 	Title              *string  `json:"title"`
 	WorkingBranch      string   `json:"working_branch"`

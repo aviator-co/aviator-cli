@@ -14,9 +14,9 @@ type listVerifyRunsResponse struct {
 
 // ListVerifyRuns returns a session's newest verification runs and whether older ones follow.
 func (c *Client) ListVerifyRuns(
-	ctx context.Context, runbookNumber, limit int,
+	ctx context.Context, reviewNumber, limit int,
 ) ([]VerificationRun, bool, error) {
-	path := fmt.Sprintf("/api/v1/verify/%d/runs", runbookNumber)
+	path := fmt.Sprintf("/api/v1/verify/%d/runs", reviewNumber)
 	query := url.Values{"per_page": {strconv.Itoa(limit)}}
 	var out listVerifyRunsResponse
 	if err := c.getJSON(ctx, path, query, &out); err != nil {
@@ -26,8 +26,8 @@ func (c *Client) ListVerifyRuns(
 }
 
 // GetVerifyRun fetches one verification run with its verdicts on the review's current criteria.
-func (c *Client) GetVerifyRun(ctx context.Context, runbookNumber, runID int) (*VerificationRun, error) {
-	path := fmt.Sprintf("/api/v1/verify/%d/runs/%d", runbookNumber, runID)
+func (c *Client) GetVerifyRun(ctx context.Context, reviewNumber, runID int) (*VerificationRun, error) {
+	path := fmt.Sprintf("/api/v1/verify/%d/runs/%d", reviewNumber, runID)
 	var out VerificationRun
 	if err := c.getJSON(ctx, path, nil, &out); err != nil {
 		return nil, err

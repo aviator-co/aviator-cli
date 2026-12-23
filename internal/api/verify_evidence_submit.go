@@ -51,7 +51,7 @@ type ManifestCriterion struct {
 
 // EvidenceSubmission is the response from POST /api/v1/verify/<n>/evidence.
 type EvidenceSubmission struct {
-	RunbookNumber       int                 `json:"runbook_number"`
+	ReviewNumber        int                 `json:"runbook_number"`
 	CommitSHA           string              `json:"commit_sha"`
 	StartedRunID        *int                `json:"started_run_id"`
 	UploadURLTTLSeconds int                 `json:"upload_url_ttl_seconds"`
@@ -94,7 +94,7 @@ type CompleteUploadsRequest struct {
 // CompleteUploadsResponse is the response from
 // POST /api/v1/verify/<n>/evidence/complete.
 type CompleteUploadsResponse struct {
-	RunbookNumber           int   `json:"runbook_number"`
+	ReviewNumber            int   `json:"runbook_number"`
 	UploadedEvidenceIDs     []int `json:"uploaded_evidence_ids"`
 	UnknownEvidenceIDs      []int `json:"unknown_evidence_ids"`
 	MissingEvidenceIDs      []int `json:"missing_evidence_ids"`
@@ -106,9 +106,9 @@ type CompleteUploadsResponse struct {
 // SubmitEvidenceManifest replaces a session's submitted scenarios with the
 // manifest and returns the upload slots for its evidence files.
 func (c *Client) SubmitEvidenceManifest(
-	ctx context.Context, runbookNumber int, manifest EvidenceManifest,
+	ctx context.Context, reviewNumber int, manifest EvidenceManifest,
 ) (*EvidenceSubmission, error) {
-	path := fmt.Sprintf("/api/v1/verify/%d/evidence", runbookNumber)
+	path := fmt.Sprintf("/api/v1/verify/%d/evidence", reviewNumber)
 	var out EvidenceSubmission
 	if err := c.postJSON(ctx, path, manifest, &out); err != nil {
 		return nil, err
@@ -119,9 +119,9 @@ func (c *Client) SubmitEvidenceManifest(
 // CompleteEvidenceUploads tells the server which evidence files were uploaded
 // so it can check storage and complete the scenario runs they belong to.
 func (c *Client) CompleteEvidenceUploads(
-	ctx context.Context, runbookNumber int, evidenceIDs []int,
+	ctx context.Context, reviewNumber int, evidenceIDs []int,
 ) (*CompleteUploadsResponse, error) {
-	path := fmt.Sprintf("/api/v1/verify/%d/evidence/complete", runbookNumber)
+	path := fmt.Sprintf("/api/v1/verify/%d/evidence/complete", reviewNumber)
 	body := CompleteUploadsRequest{EvidenceIDs: evidenceIDs}
 	var out CompleteUploadsResponse
 	if err := c.postJSON(ctx, path, body, &out); err != nil {

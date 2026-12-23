@@ -61,7 +61,7 @@ nfpms:
     vendor: "Aviator"
     homepage: "https://aviator.co"
     maintainer: "Ofer Goldstein <ofer@aviator.co>"
-    description: "CLI tool to submit verifications and create runbooks on Aviator."
+    description: "CLI tool to submit pull requests to Aviator Verify."
     license: "MIT"
     section: "utils"
     formats: ["deb", "rpm"]
@@ -74,7 +74,7 @@ nfpms:
 # Push to the homebrew tap
 brews:
   - name: aviator
-    description: "CLI tool to submit verifications and create runbooks on Aviator."
+    description: "CLI tool to submit pull requests to Aviator Verify."
     skip_upload: '{{ if eq (index .Env "RELEASE_ENV") "nightly" }}true{{ else }}false{{ end }}'
     repository:
       owner: "aviator-co"
@@ -92,7 +92,7 @@ brews:
       generate_completions_from_executable(bin/"aviator", "completion", shells: [:bash, :zsh, :fish])
 
   - name: aviator-nightly
-    description: "CLI tool to submit verifications and create runbooks on Aviator (nightly build)."
+    description: "CLI tool to submit pull requests to Aviator Verify (nightly build)."
     skip_upload: '{{ if eq (index .Env "RELEASE_ENV") "nightly" }}false{{ else }}true{{ end }}'
     repository:
       owner: "aviator-co"
@@ -114,7 +114,7 @@ winget:
     publisher: "Aviator"
     package_identifier: "Aviator.AviatorCLI"
     package_name: "aviator"
-    short_description: "CLI tool to submit verifications and create runbooks on Aviator."
+    short_description: "CLI tool to submit pull requests to Aviator Verify."
     homepage: "https://aviator.co"
     license: "MIT"
     skip_upload: auto

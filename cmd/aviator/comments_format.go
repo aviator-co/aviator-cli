@@ -258,9 +258,9 @@ func newCommentThreadJSON(t *api.CommentThread) commentThreadJSON {
 	return out
 }
 
-func newCommentThreadListJSON(runbookNumber int, threads []api.CommentThread) commentThreadListJSON {
+func newCommentThreadListJSON(reviewNumber int, threads []api.CommentThread) commentThreadListJSON {
 	out := commentThreadListJSON{
-		ID:      formatRunbookID(runbookNumber),
+		ID:      formatReviewID(reviewNumber),
 		Threads: make([]commentThreadJSON, 0, len(threads)),
 	}
 	for i := range threads {
