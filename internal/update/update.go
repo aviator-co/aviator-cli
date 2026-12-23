@@ -32,11 +32,19 @@ var httpClient = &http.Client{Timeout: 3 * time.Second}
 
 // skippedCommands never print a notice: nobody reads completion's stderr, the hooks carry their own,
 // and upgrade is the fix.
-var skippedCommands = []string{"completion", "__complete", "__completeNoDesc", "hooks", "upgrade"}
+var skippedCommands = []string{"completion", "__complete", "__completeNoDesc", "hooks", "upgrade", "update"}
 
 // Enabled reports whether this invocation should check for a newer release.
 func Enabled() bool {
-	return allowed() && (len(os.Args) < 2 || !slices.Contains(skippedCommands, os.Args[1]))
+	if !allowed() {
+		return false
+	}
+	for _, arg := range os.Args[1:] {
+		if !strings.HasPrefix(arg, "-") {
+			return !slices.Contains(skippedCommands, arg)
+		}
+	}
+	return true
 }
 
 func allowed() bool {
@@ -74,12 +82,13 @@ func SessionNotice() string {
 
 func message(latest, sep string) string {
 	return fmt.Sprintf("A new version of aviator is available: %s → %s.%sTo upgrade, %s.",
-		config.Version, latest, sep, upgradeInstructions(latest))
+		config.Version, latest, sep, instructions(detect(), latest))
 }
 
-func upgradeInstructions(latest string) string {
-	m := detect()
+func instructions(m method, latest string) string {
 	switch {
+	case m.command == "" && latest == "":
+		return "download it from " + releasesURL + "/latest"
 	case m.command == "":
 		return "download it from " + releaseURLPrefix + latest
 	case m.lags:

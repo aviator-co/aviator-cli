@@ -50,10 +50,11 @@ func detect() method {
 // Hint returns how to upgrade this binary when `aviator upgrade` can't do it itself.
 func Hint() string {
 	m := detect()
-	if m.command == "" {
-		return "download the latest release from " + releasesURL + "/latest"
+	hint := "to upgrade, " + instructions(m, latestVersion())
+	if m.name != "" {
+		hint = "it was installed with " + m.name + "; " + hint
 	}
-	return "it was installed with " + m.name + "; upgrade it with `" + m.command + "`"
+	return hint
 }
 
 // ScriptInstalled reports whether this binary was installed by the install scripts.
@@ -61,11 +62,19 @@ func ScriptInstalled() bool {
 	return detect().name == scriptMethod
 }
 
+// InstallCommand is the one-liner that installs the latest release on goos.
+func InstallCommand(goos string) string {
+	if goos == "windows" {
+		return "irm " + releaseDownloadURL + "install.ps1 | iex"
+	}
+	return "curl -fsSL " + releaseDownloadURL + "install.sh | sh"
+}
+
 // RunInstallScript downloads this platform's install script and runs it with the terminal attached.
 func RunInstallScript(ctx context.Context) error {
 	if runtime.GOOS == "windows" {
 		return run(ctx, "powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command",
-			"irm "+releaseDownloadURL+"install.ps1 | iex")
+			InstallCommand("windows"))
 	}
 	f, err := os.CreateTemp("", "aviator-install-*.sh")
 	if err != nil {

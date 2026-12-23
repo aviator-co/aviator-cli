@@ -20,6 +20,9 @@ builds:
       - arm64
     ldflags:
       - "-X 'github.com/aviator-co/aviator-cli/internal/config.Version=v{{ .Version }}'"
+    hooks:
+      post:
+        - cmd: ./scripts/sign-windows.sh "{{ .Path }}"
 
 # Signs and notarizes the macOS binaries once the MACOS_* secrets exist; off without them, as in nightlies.
 notarize:

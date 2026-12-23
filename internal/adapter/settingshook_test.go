@@ -9,6 +9,8 @@ import (
 	"testing"
 )
 
+var claudeLayout = settingsLayout("claude", false)
+
 func readJSON(t *testing.T, path string) map[string]any {
 	t.Helper()
 	data, err := os.ReadFile(path)
@@ -47,7 +49,7 @@ func commandOf(hook any) string {
 func TestInstallWritesEveryEvent(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "settings.json")
 
-	change, err := installSettingsHook(path, "claude")
+	change, err := claudeLayout.install(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +75,7 @@ func TestInstallWritesEveryEvent(t *testing.T) {
 // when it changes, so escaping the shell operators would be a silent break.
 func TestInstallWritesCommandUnescaped(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "settings.json")
-	if _, err := installSettingsHook(path, "claude"); err != nil {
+	if _, err := claudeLayout.install(path); err != nil {
 		t.Fatal(err)
 	}
 	data, err := os.ReadFile(path)
@@ -87,12 +89,12 @@ func TestInstallWritesCommandUnescaped(t *testing.T) {
 
 func TestInstallIsIdempotent(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "settings.json")
-	if _, err := installSettingsHook(path, "claude"); err != nil {
+	if _, err := claudeLayout.install(path); err != nil {
 		t.Fatal(err)
 	}
 	before, _ := os.ReadFile(path)
 
-	change, err := installSettingsHook(path, "claude")
+	change, err := claudeLayout.install(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -118,7 +120,7 @@ func TestInstallPreservesUnknownKeysAndOtherHooks(t *testing.T) {
 	if err := os.WriteFile(path, []byte(existing), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := installSettingsHook(path, "claude"); err != nil {
+	if _, err := claudeLayout.install(path); err != nil {
 		t.Fatal(err)
 	}
 
@@ -153,7 +155,7 @@ func TestSharedGroupKeepsTheUsersHooks(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := installSettingsHook(path, "claude"); err != nil {
+	if _, err := claudeLayout.install(path); err != nil {
 		t.Fatal(err)
 	}
 	hooks := hooksOf(groupsFor(t, path, "PreToolUse")[0])
@@ -168,7 +170,7 @@ func TestSharedGroupKeepsTheUsersHooks(t *testing.T) {
 		t.Error("install dropped a field it doesn't model on the user's hook")
 	}
 
-	if _, err := uninstallSettingsHook(path, "claude"); err != nil {
+	if _, err := claudeLayout.uninstall(path); err != nil {
 		t.Fatal(err)
 	}
 	hooks = hooksOf(groupsFor(t, path, "PreToolUse")[0])
@@ -187,7 +189,7 @@ func TestInstallCorrectsTheMatcher(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	change, err := installSettingsHook(path, "claude")
+	change, err := claudeLayout.install(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -228,7 +230,7 @@ func TestUninstallRemovesAHookFromARetiredEvent(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	change, err := uninstallSettingsHook(path, "claude")
+	change, err := claudeLayout.uninstall(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -256,7 +258,7 @@ func TestUninstallRemovesEveryCopy(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := uninstallSettingsHook(path, "claude"); err != nil {
+	if _, err := claudeLayout.uninstall(path); err != nil {
 		t.Fatal(err)
 	}
 	groups := groupsFor(t, path, "PostToolUse")
@@ -281,7 +283,7 @@ func TestInstallDropsADuplicate(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	change, err := installSettingsHook(path, "claude")
+	change, err := claudeLayout.install(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -305,7 +307,7 @@ func TestInstallToleratesAnUnreadableForeignEvent(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := installSettingsHook(path, "claude"); err != nil {
+	if _, err := claudeLayout.install(path); err != nil {
 		t.Fatal(err)
 	}
 	if got := readJSON(t, path)["hooks"].(map[string]any)["Notification"]; got != "beep" {
@@ -318,10 +320,10 @@ func TestInstallToleratesAnUnreadableForeignEvent(t *testing.T) {
 
 func TestUninstallRemovesAFileItEmptied(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "settings.json")
-	if _, err := installSettingsHook(path, "claude"); err != nil {
+	if _, err := claudeLayout.install(path); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := uninstallSettingsHook(path, "claude"); err != nil {
+	if _, err := claudeLayout.uninstall(path); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
@@ -335,10 +337,10 @@ func TestUninstallKeepsAFileWithOtherContent(t *testing.T) {
 	if err := os.WriteFile(path, []byte(`{"model": "opus"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := installSettingsHook(path, "claude"); err != nil {
+	if _, err := claudeLayout.install(path); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := uninstallSettingsHook(path, "claude"); err != nil {
+	if _, err := claudeLayout.uninstall(path); err != nil {
 		t.Fatal(err)
 	}
 	if readJSON(t, path)["model"] != "opus" {
@@ -348,7 +350,7 @@ func TestUninstallKeepsAFileWithOtherContent(t *testing.T) {
 
 func TestUninstallMissingIsNoOp(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "settings.json")
-	change, err := uninstallSettingsHook(path, "claude")
+	change, err := claudeLayout.uninstall(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -364,7 +366,7 @@ func TestNullSettingsErrorRatherThanPanic(t *testing.T) {
 		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := installSettingsHook(path, "claude"); err == nil {
+		if _, err := claudeLayout.install(path); err == nil {
 			t.Errorf("install on %s returned no error, want one", content)
 		}
 	}
@@ -419,10 +421,10 @@ func TestInstallThenUninstallRestoresTheFile(t *testing.T) {
 			if err := os.WriteFile(path, []byte(original), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := installSettingsHook(path, "claude"); err != nil {
+			if _, err := claudeLayout.install(path); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := uninstallSettingsHook(path, "claude"); err != nil {
+			if _, err := claudeLayout.uninstall(path); err != nil {
 				t.Fatal(err)
 			}
 			if got, _ := os.ReadFile(path); string(got) != original {
@@ -463,7 +465,7 @@ func TestInstallIndentsLikeTheFile(t *testing.T) {
 			if err := os.WriteFile(path, []byte(c.original), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := installSettingsHook(path, "claude"); err != nil {
+			if _, err := claudeLayout.install(path); err != nil {
 				t.Fatal(err)
 			}
 			got, _ := os.ReadFile(path)
@@ -480,7 +482,7 @@ func TestInstallKeepsATrailingCommentOnItsLine(t *testing.T) {
 	if err := os.WriteFile(path, []byte("{\n  \"model\": \"opus\" // pinned\n}\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := installSettingsHook(path, "claude"); err != nil {
+	if _, err := claudeLayout.install(path); err != nil {
 		t.Fatal(err)
 	}
 	got, _ := os.ReadFile(path)
@@ -495,7 +497,7 @@ func TestInstallKeepsAOneLineSectionOnOneLine(t *testing.T) {
 	if err := os.WriteFile(path, []byte(original), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := installSettingsHook(path, "claude"); err != nil {
+	if _, err := claudeLayout.install(path); err != nil {
 		t.Fatal(err)
 	}
 	got, _ := os.ReadFile(path)
@@ -539,7 +541,7 @@ func TestUninstallFromASharedGroupLeavesTheRestAsWritten(t *testing.T) {
 	if err := os.WriteFile(path, []byte(original), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := uninstallSettingsHook(path, "claude"); err != nil {
+	if _, err := claudeLayout.uninstall(path); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := os.ReadFile(path); string(got) != want {
@@ -550,12 +552,12 @@ func TestUninstallFromASharedGroupLeavesTheRestAsWritten(t *testing.T) {
 // The old form's || caught a failing CLI too, and told the user to install it.
 func TestInstallReplacesTheOldSessionStartCommand(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "settings.json")
-	if _, err := installSettingsHook(path, "claude"); err != nil {
+	if _, err := claudeLayout.install(path); err != nil {
 		t.Fatal(err)
 	}
 	current, _ := os.ReadFile(path)
 	oldCmd := "command -v aviator >/dev/null 2>&1 && aviator hooks session-start --agent=claude || " +
-		missingCLIFallback()
+		"echo " + shellQuote(missingCLIPayload())
 	encode := func(s string) string {
 		b, err := marshalNoHTML(s)
 		if err != nil {
@@ -569,7 +571,7 @@ func TestInstallReplacesTheOldSessionStartCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	change, err := installSettingsHook(path, "claude")
+	change, err := claudeLayout.install(path)
 	if err != nil {
 		t.Fatal(err)
 	}

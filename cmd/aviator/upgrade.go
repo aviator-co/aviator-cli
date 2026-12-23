@@ -11,6 +11,7 @@ import (
 
 var upgradeCmd = &cobra.Command{
 	Use:               "upgrade",
+	Aliases:           []string{"update"},
 	Short:             "Upgrade aviator to the latest release",
 	Long:              "Upgrade aviator to the latest release by re-running the install script it was installed with.\nAny other install says which command upgrades it.",
 	Args:              cobra.NoArgs,

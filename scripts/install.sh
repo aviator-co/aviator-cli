@@ -64,7 +64,7 @@ user_shell() {
 # found_by prints what `aviator` resolves to in a fresh shell started with the given flags,
 # from a clean environment so this installer's own PATH can't hide a problem.
 found_by() {
-	env -i HOME="$HOME" USER="${USER:-}" TERM=dumb PATH=/usr/bin:/bin:/usr/sbin:/sbin \
+	env -i HOME="$HOME" USER="${USER:-}" TERM=dumb PATH=/usr/bin:/bin:/usr/sbin:/sbin ${XDG_CONFIG_HOME:+XDG_CONFIG_HOME="$XDG_CONFIG_HOME"} \
 		"$(user_shell)" "$1" -c 'command -v aviator' </dev/null 2>/dev/null | tail -n 1 || true
 }
 
@@ -94,7 +94,7 @@ add_to_path() {
 	line='case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH="$HOME/.local/bin:$PATH" ;; esac'
 	case "$(basename "$(user_shell)")" in
 	zsh)
-		append_once "${ZDOTDIR:-$HOME}/.zshenv" "$line"
+		append_once "$HOME/.zshenv" "$line"
 		# login shells: path_helper (macOS) reorders and /etc/zsh/zprofile (Alpine) resets PATH after .zshenv
 		# shellcheck disable=SC2016
 		append_once "${ZDOTDIR:-$HOME}/.zprofile" 'export PATH="$HOME/.local/bin:$PATH"'
@@ -108,15 +108,29 @@ add_to_path() {
 		;;
 	fish)
 		# shellcheck disable=SC2016
-		append_once "$HOME/.config/fish/conf.d/aviator.fish" \
+		append_once "${XDG_CONFIG_HOME:-$HOME/.config}/fish/conf.d/aviator.fish" \
 			'contains "$HOME/.local/bin" $PATH; or set -gx PATH "$HOME/.local/bin" $PATH'
 		;;
 	*) append_once "$HOME/.profile" "$line" ;;
 	esac
 }
 
+known_shell() {
+	case "$(basename "$(user_shell)")" in
+	zsh | bash | fish | sh | dash | ash | ksh | mksh) return 0 ;;
+	esac
+	return 1
+}
+
 main() {
 	download
+	if ! known_shell; then
+		case ":$PATH:" in
+		*":$dir:"*) ;;
+		*) echo "aviator: put $dir on PATH in your $(basename "$(user_shell)") startup file, then restart any running coding agents." >&2 ;;
+		esac
+		return
+	fi
 	if [ -n "$(missing_modes)" ]; then
 		add_to_path
 		echo "Restart any running Claude Code, Codex or Cursor sessions so they pick up the new PATH."

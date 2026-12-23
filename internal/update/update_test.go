@@ -82,3 +82,22 @@ func TestNoNoticeWhenCurrent(t *testing.T) {
 		t.Errorf("SessionNotice() = %q, want none", got)
 	}
 }
+
+func TestUpgradeSkipsTheNoticeUnderAnyName(t *testing.T) {
+	setup(t, "v0.0.41")
+	args := os.Args
+	t.Cleanup(func() { os.Args = args })
+	for _, tc := range []struct {
+		args []string
+		want bool
+	}{
+		{[]string{"aviator", "update"}, false},
+		{[]string{"aviator", "--debug", "upgrade"}, false},
+		{[]string{"aviator", "--debug", "verify"}, true},
+	} {
+		os.Args = tc.args
+		if got := Enabled(); got != tc.want {
+			t.Errorf("Enabled() for %v = %v, want %v", tc.args[1:], got, tc.want)
+		}
+	}
+}

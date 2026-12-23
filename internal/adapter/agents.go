@@ -21,6 +21,8 @@ type settingsAgent struct {
 	repoFile, localFile, userFile string
 	// install tells the agent how to get /verify-submit, which differs per agent.
 	install string
+	// windowsCommands adds the PowerShell override Codex runs on Windows.
+	windowsCommands bool
 	// cursorImports marks the agent whose hooks Cursor also runs, which then
 	// stay quiet where Cursor's own Aviator hooks would say the same thing.
 	cursorImports bool
@@ -46,13 +48,14 @@ var registry = []Adapter{
 			"https://docs.aviator.co/verify/how-to-guides/set-up-agent-hooks#codex-needs-one-extra-step",
 		install: "tell the user to run `codex plugin marketplace add aviator-co/agent-plugins` " +
 			"then `codex plugin add aviator@aviator-plugins`.",
+		windowsCommands: true,
 	},
 	cursorAgent{},
 }
 
-func (a settingsAgent) ID() string          { return a.id }
-func (a settingsAgent) DisplayName() string { return a.name }
-func (a settingsAgent) SetupNote() string   { return a.note }
+func (a settingsAgent) ID() string             { return a.id }
+func (a settingsAgent) DisplayName() string    { return a.name }
+func (a settingsAgent) SetupNote(Scope) string { return a.note }
 
 func (a settingsAgent) Detect() bool {
 	dir := a.configDir()
@@ -95,11 +98,11 @@ func (a settingsAgent) HookFile(scope Scope, repoRoot string) string {
 }
 
 func (a settingsAgent) Install(scope Scope, repoRoot string) (Change, error) {
-	return installSettingsHook(a.HookFile(scope, repoRoot), a.id)
+	return settingsLayout(a.id, a.windowsCommands).install(a.HookFile(scope, repoRoot))
 }
 
 func (a settingsAgent) Uninstall(scope Scope, repoRoot string) (Change, error) {
-	return uninstallSettingsHook(a.HookFile(scope, repoRoot), a.id)
+	return settingsLayout(a.id, a.windowsCommands).uninstall(a.HookFile(scope, repoRoot))
 }
 
 func (a settingsAgent) EmitSessionStart(stdout io.Writer, signedIn bool, updateNotice func() string) error {

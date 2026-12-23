@@ -50,7 +50,7 @@ type Adapter interface {
 	HookFile(scope Scope, repoRoot string) string
 	// SetupNote is anything the user must still do before the hook will fire,
 	// or "" when writing the file is enough.
-	SetupNote() string
+	SetupNote(scope Scope) string
 }
 
 // All returns every registered adapter. Team scope installs all of them, since
