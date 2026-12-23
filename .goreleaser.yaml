@@ -139,7 +139,7 @@ publishers:
     ids:
       - packages
     dir: "{{ dir .ArtifactPath }}"
-    cmd: curl -F package=@{{ .ArtifactName }} https://{{ .Env.FURY_TOKEN }}@push.fury.io/aviator/
+    cmd: '{{ if or (eq .ArtifactExt ".deb") (eq .ArtifactExt ".rpm") }}curl --fail-with-body -F package=@{{ .ArtifactName }} https://{{ .Env.FURY_TOKEN }}@push.fury.io/aviator/{{ else }}true{{ end }}'
 
 checksum:
   name_template: "checksums.txt"
