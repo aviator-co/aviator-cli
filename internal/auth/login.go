@@ -9,6 +9,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"time"
 
 	"emperror.dev/errors"
@@ -25,7 +26,7 @@ const (
 	redirectPath = "/callback"
 
 	// loginTimeout bounds how long the user has to finish signing in.
-	loginTimeout = 5 * time.Minute
+	loginTimeout = 15 * time.Minute
 	// exchangeTimeout bounds the code exchange, which must not inherit
 	// whatever is left of the browser deadline.
 	exchangeTimeout = 30 * time.Second
@@ -61,6 +62,10 @@ func Login(ctx context.Context, opts LoginOptions) error {
 	if err != nil {
 		return err
 	}
+	onboarding, err := onboardingURL(meta.AuthorizationEndpoint)
+	if err != nil {
+		return err
+	}
 	listener, redirectURI, err := listenLoopback(ctx)
 	if err != nil {
 		return err
@@ -87,13 +92,14 @@ func Login(ctx context.Context, opts LoginOptions) error {
 	waitCtx, cancel := context.WithTimeout(ctx, loginTimeout)
 	defer cancel()
 
-	codes := serveCallback(waitCtx, listener, redirectPath, state)
+	codes := serveCallback(waitCtx, listener, redirectPath, state, onboarding)
 
 	logf(opts.Out, "Opening your browser to sign in to Aviator.\n")
 	if err := opts.OpenBrowser(authURL); err != nil {
 		logf(opts.Out, "Could not open a browser automatically.\n")
 	}
 	logf(opts.Out, "If nothing happens, visit:\n  %s\n\n", authURL)
+	logf(opts.Out, "Waiting for you to sign in. Press Ctrl-C to stop.\n")
 
 	var code string
 	select {
@@ -151,7 +157,7 @@ type callbackResult struct {
 // that merely references the callback URL cannot cancel a sign-in that is
 // still in flight.
 func serveCallback(
-	ctx context.Context, listener net.Listener, path, state string,
+	ctx context.Context, listener net.Listener, path, state, onboarding string,
 ) <-chan callbackResult {
 	results := make(chan callbackResult, 1)
 	boundHost := listener.Addr().String()
@@ -182,9 +188,12 @@ func serveCallback(
 			result.err = errors.New("the sign-in response did not include an authorization code")
 		}
 
-		if result.err != nil {
+		switch {
+		case result.err != nil:
 			writePage(w, http.StatusBadRequest, "Sign-in failed", result.err.Error())
-		} else {
+		case query.Get("onboarding") == "1":
+			http.Redirect(w, r, onboarding, http.StatusFound)
+		default:
 			writePage(w, http.StatusOK, "You're signed in",
 				"You can close this tab and return to your terminal.")
 		}
@@ -205,6 +214,15 @@ func serveCallback(
 	}()
 
 	return results
+}
+
+// onboardingURL is where the web app continues setup after a sign-in.
+func onboardingURL(authorizationEndpoint string) (string, error) {
+	endpoint, err := url.Parse(authorizationEndpoint)
+	if err != nil {
+		return "", errors.Wrap(err, "invalid authorization endpoint")
+	}
+	return endpoint.ResolveReference(&url.URL{Path: "/onboarding/verify"}).String(), nil
 }
 
 func writePage(w http.ResponseWriter, status int, heading, detail string) {

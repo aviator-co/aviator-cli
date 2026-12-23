@@ -148,7 +148,11 @@ func signInIfNeeded(ctx context.Context, terminal bool, login func(context.Conte
 	case !terminal:
 		return true
 	}
-	fmt.Println("\nNo Aviator account yet? Sign up in the browser, then run `aviator init` again.")
+	if errors.Is(err, auth.ErrSessionExpired) {
+		fmt.Println("\nYour Aviator session expired. Sign in again in the browser.")
+	} else {
+		fmt.Println("\nNo Aviator account yet? Sign up in the browser.")
+	}
 	if err := login(ctx); err != nil {
 		fmt.Printf("%s sign-in failed: %v\n", colors.Warning("!"), err)
 		return true
@@ -306,7 +310,7 @@ func printPluginNote() {
 }
 
 func printAuthNote() {
-	fmt.Printf("\n%s Not signed in yet. Run `aviator init` again in a terminal, "+
+	fmt.Printf("\n%s Not signed in yet. Run the same command again in a terminal, "+
 		"or set AVIATOR_API_TOKEN.\n", colors.Warning("!"))
 }
 

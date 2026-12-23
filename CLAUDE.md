@@ -437,7 +437,9 @@ in `internal/auth/session.go`, it holds no client secret, and it registers
 nothing at runtime. The callback listens on an ephemeral loopback port and the
 redirect URI is built from it, which the server matches per RFC 8252 — it must
 be `http://`, the literal `127.0.0.1`, path exactly `/callback`, and carry no
-query or fragment.
+query or fragment. The server adds `onboarding=1` to the callback when the account
+has no repositories, and the callback page then sends the browser on to
+`/onboarding/verify` on the authorize endpoint's origin.
 
 Sessions live in the OS keychain, keyed per API host, and are never written to
 disk. The access token is refreshed once it expires. Refresh tokens rotate and
