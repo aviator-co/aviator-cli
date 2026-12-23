@@ -28,21 +28,21 @@ func (r *artifactSetResponse) specbits() *SpecbitSetResponse {
 	return &SpecbitSetResponse{SpecbitSet: &set}
 }
 
-func (c *Client) submitArtifacts(ctx context.Context, runbookNumber int, body []byte) (*SpecbitSetResponse, error) {
+func (c *Client) submitArtifacts(ctx context.Context, reviewNumber int, body []byte) (*SpecbitSetResponse, error) {
 	body, err := specbitsKeyToArtifacts(body)
 	if err != nil {
 		return nil, err
 	}
 	var out artifactSetResponse
-	if err := c.doPayload(ctx, http.MethodPut, artifactsPath(runbookNumber), body, &out); err != nil {
+	if err := c.doPayload(ctx, http.MethodPut, artifactsPath(reviewNumber), body, &out); err != nil {
 		return nil, err
 	}
 	return out.specbits(), nil
 }
 
-func (c *Client) getArtifacts(ctx context.Context, runbookNumber int) (*SpecbitSetResponse, error) {
+func (c *Client) getArtifacts(ctx context.Context, reviewNumber int) (*SpecbitSetResponse, error) {
 	var out artifactSetResponse
-	if err := c.getJSON(ctx, artifactsPath(runbookNumber), nil, &out); err != nil {
+	if err := c.getJSON(ctx, artifactsPath(reviewNumber), nil, &out); err != nil {
 		return nil, err
 	}
 	return out.specbits(), nil
@@ -71,6 +71,6 @@ func specbitsKeyToArtifacts(body []byte) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-func artifactsPath(runbookNumber int) string {
-	return fmt.Sprintf("/api/v1/verify/%d/artifacts", runbookNumber)
+func artifactsPath(reviewNumber int) string {
+	return fmt.Sprintf("/api/v1/verify/%d/artifacts", reviewNumber)
 }

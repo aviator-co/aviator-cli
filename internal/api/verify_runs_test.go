@@ -27,7 +27,7 @@ func TestListVerifyRuns(t *testing.T) {
 	if !more || len(runs) != 1 {
 		t.Fatalf("runs = %+v, more = %v", runs, more)
 	}
-	if r := runs[0]; r.ID != 900 || r.Status != "passed" || *r.RunbookVersion != 4 || r.CreatedAt != "2026-10-08T12:00:00Z" {
+	if r := runs[0]; r.ID != 900 || r.Status != "passed" || *r.ReviewVersion != 4 || r.CreatedAt != "2026-10-08T12:00:00Z" {
 		t.Errorf("run = %+v", r)
 	}
 }

@@ -40,7 +40,7 @@ func TestTriggerVerifyRun(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if resp.RunbookNumber != 42 || resp.RunID != 1234 ||
+	if resp.ReviewNumber != 42 || resp.RunID != 1234 ||
 		resp.RunStatus != "pending" || resp.Deduplicated {
 		t.Fatalf("resp = %+v", resp)
 	}

@@ -6,17 +6,17 @@ import (
 	"strconv"
 )
 
-// SessionSummary is one entry from GET /api/v1/runbook/.
+// SessionSummary is one entry from GET /api/v1/verify/sessions.
 type SessionSummary struct {
-	RunbookNumber  int                 `json:"runbook_number"`
-	URL            string              `json:"url"`
-	WorkingBranch  string              `json:"working_branch"`
-	TargetBranch   string              `json:"target_branch"`
-	Status         string              `json:"status"`
-	Intent         string              `json:"intent"`
-	CreatedAt      string              `json:"created_at"`
-	RunbookVersion *int                `json:"runbook_version"`
-	PullRequests   []LinkedPullRequest `json:"pull_requests"`
+	ReviewNumber  int                 `json:"runbook_number"`
+	URL           string              `json:"url"`
+	WorkingBranch string              `json:"working_branch"`
+	TargetBranch  string              `json:"target_branch"`
+	Status        string              `json:"status"`
+	Intent        string              `json:"intent"`
+	CreatedAt     string              `json:"created_at"`
+	ReviewVersion *int                `json:"runbook_version"`
+	PullRequests  []LinkedPullRequest `json:"pull_requests"`
 }
 
 // LinkedPullRequest is a pull request bound to a session.
@@ -25,8 +25,8 @@ type LinkedPullRequest struct {
 	URL    string `json:"url"`
 }
 
-// ListSessionsParams are the filters for GET /api/v1/runbook/. Limit is capped
-// at the API's own page size, so a page here is a page there.
+// ListSessionsParams are the filters for GET /api/v1/verify/sessions. Limit is
+// capped at the API's own page size, so a page here is a page there.
 type ListSessionsParams struct {
 	Repository    Repository
 	WorkingBranch string
@@ -56,8 +56,9 @@ func (c *Client) ListSessions(
 }
 
 type listSessionsResponse struct {
-	Sessions []SessionSummary `json:"runbooks"`
-	HasMore  bool             `json:"has_more"`
+	Sessions       []SessionSummary `json:"sessions"`
+	LegacySessions []SessionSummary `json:"runbooks"`
+	HasMore        bool             `json:"has_more"`
 }
 
 func (c *Client) listSessionPage(
@@ -83,7 +84,13 @@ func (c *Client) listSessionPage(
 	}
 
 	var out listSessionsResponse
-	if err := c.getJSON(ctx, "/api/v1/runbook/", query, &out); err != nil {
+	err := c.getJSON(ctx, "/api/v1/verify/sessions", query, &out)
+	// TODO: drop the fallback once self-managed backends have the /verify/sessions route.
+	if IsMissingRoute(err) {
+		err = c.getJSON(ctx, "/api/v1/runbook/", query, &out)
+		out.Sessions = out.LegacySessions
+	}
+	if err != nil {
 		return nil, err
 	}
 	return &out, nil

@@ -7,7 +7,7 @@ import (
 	"github.com/aviator-co/aviator-cli/internal/api"
 )
 
-func TestParseRunbookID(t *testing.T) {
+func TestParseReviewID(t *testing.T) {
 	good := map[string]int{
 		"123":                           123,
 		"r/123":                         123,
@@ -17,34 +17,34 @@ func TestParseRunbookID(t *testing.T) {
 		"https://aviator.co/org/r/9":    9,
 	}
 	for in, want := range good {
-		got, err := parseRunbookID(in)
+		got, err := parseReviewID(in)
 		if err != nil {
-			t.Errorf("parseRunbookID(%q) error: %v", in, err)
+			t.Errorf("parseReviewID(%q) error: %v", in, err)
 		} else if got != want {
-			t.Errorf("parseRunbookID(%q) = %d, want %d", in, got, want)
+			t.Errorf("parseReviewID(%q) = %d, want %d", in, got, want)
 		}
 	}
 	for _, in := range []string{"", "abc", "r/", "r/abc", "-4", "r/-4", "https://app.aviator.co/x/123"} {
-		if _, err := parseRunbookID(in); err == nil {
-			t.Errorf("parseRunbookID(%q) expected error", in)
+		if _, err := parseReviewID(in); err == nil {
+			t.Errorf("parseReviewID(%q) expected error", in)
 		}
 	}
 }
 
-func TestFormatRunbookID(t *testing.T) {
-	if got := formatRunbookID(123); got != "r/123" {
-		t.Errorf("formatRunbookID(123) = %q", got)
+func TestFormatReviewID(t *testing.T) {
+	if got := formatReviewID(123); got != "r/123" {
+		t.Errorf("formatReviewID(123) = %q", got)
 	}
 }
 
-func TestFormatRunbookDetail(t *testing.T) {
-	detail := &api.RunbookDetail{
-		RunbookNumber:     123,
-		URL:               "https://app.aviator.co/runbook/123",
-		RunbookVersion:    ptr(4),
+func TestFormatSessionDetail(t *testing.T) {
+	detail := &api.SessionDetail{
+		ReviewNumber:      123,
+		URL:               "https://app.aviator.co/r/123",
+		ReviewVersion:     ptr(4),
 		Intent:            ptr("make the thing doable"),
 		PreviewConfigName: ptr("docs"),
-		RunbookState: &api.RunbookState{
+		Branches: &api.SessionBranches{
 			WorkingBranch: ptr("feature"),
 			TargetBranch:  ptr("main"),
 		},
@@ -70,7 +70,7 @@ func TestFormatRunbookDetail(t *testing.T) {
 		},
 	}
 
-	out := formatRunbookDetail(detail, nil, false)
+	out := formatSessionDetail(detail, nil, false)
 	for _, want := range []string{
 		"✓ r/123 (version 4)",
 		"Intent: make the thing doable",
@@ -95,28 +95,28 @@ func TestFormatRunbookDetail(t *testing.T) {
 	}
 }
 
-func TestFormatRunbookDetailNoVerificationYet(t *testing.T) {
-	detail := &api.RunbookDetail{
-		RunbookNumber: 7,
-		URL:           "https://app.aviator.co/runbook/7",
+func TestFormatSessionDetailNoVerificationYet(t *testing.T) {
+	detail := &api.SessionDetail{
+		ReviewNumber: 7,
+		URL:          "https://app.aviator.co/r/7",
 		AcceptanceCriteria: []api.DetailCriterion{
 			{Ordinal: 1, RawText: "criterion"},
 		},
 	}
-	out := formatRunbookDetail(detail, nil, false)
+	out := formatSessionDetail(detail, nil, false)
 	if !strings.Contains(out, "Latest verification: none yet") {
 		t.Errorf("expected 'none yet', got:\n%s", out)
 	}
 }
 
-func TestFormatRunbookDetailSplitLinks(t *testing.T) {
-	detail := &api.RunbookDetail{
-		RunbookNumber: 7,
-		URL:           "https://app.aviator.co/runbook/7",
-		SplitFrom:     ptr(5),
-		SplitInto:     []int{8, 9},
+func TestFormatSessionDetailSplitLinks(t *testing.T) {
+	detail := &api.SessionDetail{
+		ReviewNumber: 7,
+		URL:          "https://app.aviator.co/r/7",
+		SplitFrom:    ptr(5),
+		SplitInto:    []int{8, 9},
 	}
-	out := formatRunbookDetail(detail, nil, false)
+	out := formatSessionDetail(detail, nil, false)
 	for _, want := range []string{"Split into: r/8, r/9", "Split from: r/5"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("expected %q, got:\n%s", want, out)
@@ -124,14 +124,14 @@ func TestFormatRunbookDetailSplitLinks(t *testing.T) {
 	}
 }
 
-func TestFormatRunbookDetailStackProblem(t *testing.T) {
-	detail := &api.RunbookDetail{
-		RunbookNumber: 7,
-		URL:           "https://app.aviator.co/runbook/7",
-		State:         ptr("active"),
-		StackProblem:  ptr("#9 was removed from the stack; restack #10 onto sv-1."),
+func TestFormatSessionDetailStackProblem(t *testing.T) {
+	detail := &api.SessionDetail{
+		ReviewNumber: 7,
+		URL:          "https://app.aviator.co/r/7",
+		State:        ptr("active"),
+		StackProblem: ptr("#9 was removed from the stack; restack #10 onto sv-1."),
 	}
-	out := formatRunbookDetail(detail, nil, false)
+	out := formatSessionDetail(detail, nil, false)
 	want := "Stack problem: #9 was removed from the stack; restack #10 onto sv-1."
 	if !strings.Contains(out, want) {
 		t.Errorf("expected %q, got:\n%s", want, out)
@@ -150,13 +150,13 @@ func TestFormatVerificationError(t *testing.T) {
 }
 
 func TestShowJSON(t *testing.T) {
-	got := decodeJSON(t, newShowJSON(&api.RunbookDetail{
-		RunbookNumber:     123,
+	got := decodeJSON(t, newShowJSON(&api.SessionDetail{
+		ReviewNumber:      123,
 		URL:               "https://app.aviator.co/r/123",
-		RunbookVersion:    ptr(4),
+		ReviewVersion:     ptr(4),
 		Intent:            ptr("gate the banner"),
 		PreviewConfigName: ptr("docs"),
-		RunbookState:      &api.RunbookState{WorkingBranch: ptr("feature"), TargetBranch: ptr("main")},
+		Branches:          &api.SessionBranches{WorkingBranch: ptr("feature"), TargetBranch: ptr("main")},
 		PullRequests:      []api.LinkedPullRequest{{Number: 1201, URL: "https://github.com/acme/web/pull/1201"}},
 		SpecFiles:         []api.DetailSpecFile{{Filename: "spec.md", Content: "..."}},
 		AcceptanceCriteria: []api.DetailCriterion{
@@ -191,11 +191,11 @@ func TestShowJSON(t *testing.T) {
 }
 
 func TestShowJSONRuns(t *testing.T) {
-	got := decodeJSON(t, newShowJSON(&api.RunbookDetail{RunbookNumber: 123}, []api.VerificationRun{{
+	got := decodeJSON(t, newShowJSON(&api.SessionDetail{ReviewNumber: 123}, []api.VerificationRun{{
 		ID:             900,
 		Status:         "passed",
 		CommitSHA:      ptr("abc123"),
-		RunbookVersion: ptr(4),
+		ReviewVersion:  ptr(4),
 		CriteriaTotal:  12,
 		CriteriaPassed: 12,
 		CreatedAt:      "2026-10-08T12:00:00Z",
@@ -224,19 +224,19 @@ func TestShowJSONRuns(t *testing.T) {
 }
 
 func TestShowJSONNoRuns(t *testing.T) {
-	got := decodeJSON(t, newShowJSON(&api.RunbookDetail{RunbookNumber: 123}, nil, false))
+	got := decodeJSON(t, newShowJSON(&api.SessionDetail{ReviewNumber: 123}, nil, false))
 	if runs, ok := got["runs"].([]any); !ok || len(runs) != 0 {
 		t.Errorf("runs = %v, want []", got["runs"])
 	}
 }
 
-func TestFormatRunbookDetailRuns(t *testing.T) {
-	detail := &api.RunbookDetail{RunbookNumber: 123, URL: "https://app.aviator.co/r/123"}
+func TestFormatSessionDetailRuns(t *testing.T) {
+	detail := &api.SessionDetail{ReviewNumber: 123, URL: "https://app.aviator.co/r/123"}
 	runs := []api.VerificationRun{
-		{ID: 900, Status: "passed", CommitSHA: ptr("abcdef1234"), RunbookVersion: ptr(4), CriteriaTotal: 12, CriteriaPassed: 12},
+		{ID: 900, Status: "passed", CommitSHA: ptr("abcdef1234"), ReviewVersion: ptr(4), CriteriaTotal: 12, CriteriaPassed: 12},
 		{ID: 887, Status: "error"},
 	}
-	out := formatRunbookDetail(detail, runs, true)
+	out := formatSessionDetail(detail, runs, true)
 	for _, want := range []string{
 		"  Runs:\n",
 		"900  passed  abcdef1  12/12 passed  version 4",
@@ -247,19 +247,19 @@ func TestFormatRunbookDetailRuns(t *testing.T) {
 			t.Errorf("output missing %q\n---\n%s", want, out)
 		}
 	}
-	if strings.Contains(formatRunbookDetail(detail, nil, false), "Runs:") {
+	if strings.Contains(formatSessionDetail(detail, nil, false), "Runs:") {
 		t.Error("a review with no runs should not print a Runs section")
 	}
 }
 
 func TestResultsJSON(t *testing.T) {
-	got := decodeJSON(t, newResultsJSON(&api.RunbookDetail{
-		RunbookNumber:  123,
-		URL:            "https://app.aviator.co/r/123",
-		RunbookVersion: ptr(4),
+	got := decodeJSON(t, newResultsJSON(&api.SessionDetail{
+		ReviewNumber:  123,
+		URL:           "https://app.aviator.co/r/123",
+		ReviewVersion: ptr(4),
 		LatestVerification: &api.VerificationRun{
 			Status:         "failed",
-			RunbookVersion: ptr(4),
+			ReviewVersion:  ptr(4),
 			CriteriaTotal:  2,
 			CriteriaPassed: 1,
 			CriteriaFailed: 1,
@@ -293,7 +293,7 @@ func TestResultsJSON(t *testing.T) {
 
 func TestResultsJSONForRun(t *testing.T) {
 	got := decodeJSON(t, newResultsRunJSON(
-		&api.RunbookDetail{RunbookNumber: 123, LatestVerification: &api.VerificationRun{ID: 900, Status: "passed"}},
+		&api.SessionDetail{ReviewNumber: 123, LatestVerification: &api.VerificationRun{ID: 900, Status: "passed"}},
 		&api.VerificationRun{ID: 887, Status: "failed", Results: []api.CriterionResult{{Criterion: "no secrets"}}},
 	))
 	if _, ok := got["latest_verification"]; ok {
@@ -308,10 +308,10 @@ func TestResultsJSONForRun(t *testing.T) {
 	}
 }
 
-func TestFormatRunbookDetailHandles(t *testing.T) {
-	detail := &api.RunbookDetail{
-		RunbookNumber: 5,
-		URL:           "https://app.aviator.co/r/5",
+func TestFormatSessionDetailHandles(t *testing.T) {
+	detail := &api.SessionDetail{
+		ReviewNumber: 5,
+		URL:          "https://app.aviator.co/r/5",
 		AcceptanceCriteria: []api.DetailCriterion{
 			{Ordinal: 1, RawText: "does the thing", StableKey: ptr("abc123")},
 		},
@@ -322,7 +322,7 @@ func TestFormatRunbookDetailHandles(t *testing.T) {
 			},
 		},
 	}
-	out := formatRunbookDetail(detail, nil, false)
+	out := formatSessionDetail(detail, nil, false)
 	for _, want := range []string{
 		"1. does the thing [key abc123]",
 		"no secrets [invariant 42]: leaked",

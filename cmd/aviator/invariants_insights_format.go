@@ -153,7 +153,7 @@ func formatInvariantReviews(resp *api.InvariantReviewsResponse) string {
 			outcome += " (shadow)"
 		}
 		rows = append(rows, []string{
-			formatDate(r.AppliedAt), formatRunbookID(r.Review.RunbookNumber), formatReviewPR(&r.Review),
+			formatDate(r.AppliedAt), formatReviewID(r.Review.ReviewNumber), formatReviewPR(&r.Review),
 			outcome, formatOptionalInt(r.Version), formatReviewNote(r),
 		})
 	}
@@ -207,7 +207,7 @@ func waiverTable(waivers []api.InvariantWaiverRow, withInvariant bool) ([]string
 	for i := range waivers {
 		w := &waivers[i]
 		row := []string{
-			formatDate(w.CreatedAt), formatRunbookID(w.Review.RunbookNumber), formatReviewPR(&w.Review),
+			formatDate(w.CreatedAt), formatReviewID(w.Review.ReviewNumber), formatReviewPR(&w.Review),
 			waiveCategoryLabel(w.Category), formatWaivedBy(w.WaivedBy), formatJustification(w.Justification),
 		}
 		if withInvariant {
@@ -574,7 +574,7 @@ func newInvariantShowJSON(d *api.InvariantDetail, waivers *api.InvariantWaiversR
 
 func newReviewRefJSON(r *api.InvariantReview) reviewRefJSON {
 	out := reviewRefJSON{
-		sessionRef:   newSessionRef(r.RunbookNumber, r.URL),
+		sessionRef:   newSessionRef(r.ReviewNumber, r.URL),
 		Repositories: make([]string, 0, len(r.Repositories)),
 		PullRequests: make([]pullRequestJSON, 0, len(r.PullRequests)),
 	}

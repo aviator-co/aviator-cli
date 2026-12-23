@@ -204,7 +204,7 @@ func TestListInvariantReviews(t *testing.T) {
 		t.Errorf("response = %+v", resp)
 	}
 	r := resp.Reviews[0]
-	if r.Review.RunbookNumber != 1288 || r.AppliedAt != "2026-10-21T09:00:00Z" || *r.Version != 2 ||
+	if r.Review.ReviewNumber != 1288 || r.AppliedAt != "2026-10-21T09:00:00Z" || *r.Version != 2 ||
 		r.Outcome != "waived" || r.Result == nil || *r.Result != "fail" {
 		t.Errorf("row = %+v", r)
 	}
@@ -254,7 +254,7 @@ func TestListAccountWaivers(t *testing.T) {
 	if u := w.WaivedBy; u == nil || u.Name == nil || *u.Name != "Dana K." || u.Email == nil || *u.Email != "dana@acme.com" {
 		t.Errorf("waived_by = %+v", w.WaivedBy)
 	}
-	if pr := w.Review.PullRequests[0]; w.Review.RunbookNumber != 1288 || w.Review.Repositories[0].Name != "web" ||
+	if pr := w.Review.PullRequests[0]; w.Review.ReviewNumber != 1288 || w.Review.Repositories[0].Name != "web" ||
 		pr.Number != 4821 || pr.URL == "" {
 		t.Errorf("review = %+v", w.Review)
 	}

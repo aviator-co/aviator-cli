@@ -334,7 +334,7 @@ var waiverRows = []api.InvariantWaiverRow{{
 		CreatedAt: "2026-10-21T10:00:00Z", Version: ptr(2),
 	},
 	Review: api.InvariantReview{
-		RunbookNumber: 1288, URL: "https://app.aviator.co/r/1288",
+		ReviewNumber: 1288, URL: "https://app.aviator.co/r/1288",
 		Repositories: []api.Repository{{Org: "acme", Name: "web"}},
 		PullRequests: []api.LinkedPullRequest{{Number: 4821, URL: "https://github.com/acme/web/pull/4821"}},
 	},
@@ -402,7 +402,7 @@ func TestFormatInvariantShow(t *testing.T) {
 
 func TestFormatInvariantReviews(t *testing.T) {
 	review := func(n int, url string) api.InvariantReview {
-		r := api.InvariantReview{RunbookNumber: n, Repositories: []api.Repository{{Org: "acme", Name: "web"}}}
+		r := api.InvariantReview{ReviewNumber: n, Repositories: []api.Repository{{Org: "acme", Name: "web"}}}
 		if url != "" {
 			r.PullRequests = []api.LinkedPullRequest{{Number: 4800 + n, URL: url}}
 		}

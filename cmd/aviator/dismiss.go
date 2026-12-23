@@ -37,7 +37,7 @@ var dismissCmd = &cobra.Command{
 		"Picking a waiver category: " + docsResults + "#the-invariant-doesnt-fit-this-change",
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		runbookNumber, err := parseRunbookID(args[0])
+		reviewNumber, err := parseReviewID(args[0])
 		if err != nil {
 			return err
 		}
@@ -52,7 +52,7 @@ var dismissCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		resp, err := client.DismissCriteria(cmd.Context(), runbookNumber, api.DismissCriteriaRequest{
+		resp, err := client.DismissCriteria(cmd.Context(), reviewNumber, api.DismissCriteriaRequest{
 			Criteria: dismissals,
 		})
 		if err != nil {
@@ -63,7 +63,7 @@ var dismissCmd = &cobra.Command{
 		}
 
 		fmt.Printf("%s %s: %d deleted, %d waived%s\n", colors.Success("✓"),
-			formatRunbookID(resp.RunbookNumber), resp.Deleted, resp.Waived, formatVersion(resp.NewVersion))
+			formatReviewID(resp.ReviewNumber), resp.Deleted, resp.Waived, formatVersion(resp.NewVersion))
 		if resp.AlreadyDeleted > 0 {
 			fmt.Printf("  %d already deleted\n", resp.AlreadyDeleted)
 		}
@@ -114,7 +114,7 @@ type dismissJSON struct {
 
 func newDismissJSON(resp *api.DismissCriteriaResponse) dismissJSON {
 	return dismissJSON{
-		ID:             formatRunbookID(resp.RunbookNumber),
+		ID:             formatReviewID(resp.ReviewNumber),
 		Version:        resp.NewVersion,
 		Deleted:        resp.Deleted,
 		AlreadyDeleted: resp.AlreadyDeleted,

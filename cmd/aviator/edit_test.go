@@ -10,7 +10,7 @@ func TestEditJSON(t *testing.T) {
 	version := 5
 	preview := "docs"
 	got := decodeJSON(t, newEditJSON(&api.VerifySession{
-		RunbookNumber:     123,
+		ReviewNumber:      123,
 		URL:               "https://app.aviator.co/r/123",
 		Intent:            "new intent",
 		Title:             ptr("Short title"),

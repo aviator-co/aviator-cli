@@ -91,7 +91,7 @@ func attentionTarget(args []string) (api.AttentionTarget, error) {
 		if byPR {
 			return api.AttentionTarget{}, errors.New("pass a session or --repo and --pr, not both")
 		}
-		n, err := parseRunbookID(args[0])
+		n, err := parseReviewID(args[0])
 		if err != nil {
 			return api.AttentionTarget{}, err
 		}

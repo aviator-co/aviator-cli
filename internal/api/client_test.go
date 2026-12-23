@@ -179,7 +179,7 @@ func TestForbiddenPointsAStaticTokenAtLogin(t *testing.T) {
 func TestGetJSONErrorEnvelope(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNotFound)
-		_, _ = w.Write([]byte(`{"error":"not_found","message":"runbook missing"}`))
+		_, _ = w.Write([]byte(`{"error":"not_found","message":"session missing"}`))
 	}))
 	defer srv.Close()
 
@@ -187,7 +187,7 @@ func TestGetJSONErrorEnvelope(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error")
 	}
-	if got := err.Error(); !strings.Contains(got, "runbook missing") ||
+	if got := err.Error(); !strings.Contains(got, "session missing") ||
 		!strings.Contains(got, "404") {
 		t.Fatalf("error = %q, want to mention message and status", got)
 	}

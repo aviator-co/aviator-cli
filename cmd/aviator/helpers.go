@@ -15,9 +15,9 @@ import (
 	"github.com/spf13/pflag"
 )
 
-// parseRunbookID resolves a runbook/verify session ID as displayed to users
+// parseReviewID resolves a review ID as displayed to users
 // ("r/123"), a bare number ("123"), or a session URL (".../r/123").
-func parseRunbookID(arg string) (int, error) {
+func parseReviewID(arg string) (int, error) {
 	s := strings.TrimSpace(arg)
 	if strings.Contains(s, "://") {
 		if i := strings.LastIndex(s, "/r/"); i >= 0 {
@@ -32,9 +32,9 @@ func parseRunbookID(arg string) (int, error) {
 	return n, nil
 }
 
-// formatRunbookID renders a runbook number in the user-facing r/<number> form.
-func formatRunbookID(runbookNumber int) string {
-	return fmt.Sprintf("r/%d", runbookNumber)
+// formatReviewID renders a review number in the user-facing r/<number> form.
+func formatReviewID(reviewNumber int) string {
+	return fmt.Sprintf("r/%d", reviewNumber)
 }
 
 // parseRepo splits an "owner/repo" string into a Repository.
@@ -129,8 +129,8 @@ type sessionRef struct {
 	URL string `json:"url"`
 }
 
-func newSessionRef(runbookNumber int, url string) sessionRef {
-	return sessionRef{ID: formatRunbookID(runbookNumber), URL: url}
+func newSessionRef(reviewNumber int, url string) sessionRef {
+	return sessionRef{ID: formatReviewID(reviewNumber), URL: url}
 }
 
 // formatVersion renders an optional criteria version as a " (version N)" suffix.

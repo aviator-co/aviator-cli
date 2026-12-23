@@ -70,7 +70,7 @@ var verifyAddCmd = &cobra.Command{
 }
 
 func runVerifyAdd(cmd *cobra.Command, arg string) error {
-	runbookNumber, err := parseRunbookID(arg)
+	reviewNumber, err := parseReviewID(arg)
 	if err != nil {
 		return err
 	}
@@ -97,16 +97,16 @@ func runVerifyAdd(cmd *cobra.Command, arg string) error {
 	if err != nil {
 		return err
 	}
-	resp, err := client.AddVerifyPR(cmd.Context(), runbookNumber, api.AddVerifyPRRequest{
+	resp, err := client.AddVerifyPR(cmd.Context(), reviewNumber, api.AddVerifyPRRequest{
 		PRNumbers: prs, Criteria: criteria, BaseVersion: f.ExpectedVersion, Intent: f.Intent, Title: title,
 	})
 	if err != nil {
-		return stackedVerifyError(err, runbookNumber, f.ExpectedVersion)
+		return stackedVerifyError(err, reviewNumber, f.ExpectedVersion)
 	}
 	if f.JSON {
 		return printJSON(newStackedSessionJSON(resp))
 	}
-	id := formatRunbookID(resp.RunbookNumber)
+	id := formatReviewID(resp.ReviewNumber)
 	fmt.Printf("%s %s added to %s%s\n", colors.Success("✓"), formatPRList(prs), id, formatVersion(resp.Version))
 	fmt.Print(formatMembers(resp.Members))
 	// A ready review takes PRs too; it isn't marked ready again, only run.
@@ -153,11 +153,11 @@ func runVerifyAddNew(cmd *cobra.Command) error {
 		Repository: repo, PRNumbers: prs, Intent: intent, Title: title, Criteria: criteria,
 	}
 	if f.From != "" {
-		from, err := parseRunbookID(f.From)
+		from, err := parseReviewID(f.From)
 		if err != nil {
 			return err
 		}
-		req.FromRunbookNumber = &from
+		req.FromReviewNumber = &from
 	}
 	client, err := api.NewClient()
 	if err != nil {
@@ -170,7 +170,7 @@ func runVerifyAddNew(cmd *cobra.Command) error {
 	if f.JSON {
 		return printJSON(newStackedSessionJSON(resp))
 	}
-	id := formatRunbookID(resp.RunbookNumber)
+	id := formatReviewID(resp.ReviewNumber)
 	fmt.Printf("%s %s opened with %s — %s\n", colors.Success("✓"), id, formatPRList(prs), resp.URL)
 	fmt.Print(formatMembers(resp.Members))
 	fmt.Printf("  %s\n", colors.Faint("It's ready and hasn't run: aviator verify "+id))
@@ -206,7 +206,7 @@ var verifyRemoveCmd = &cobra.Command{
 		"opens one for them.",
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		runbookNumber, err := parseRunbookID(args[0])
+		reviewNumber, err := parseReviewID(args[0])
 		if err != nil {
 			return err
 		}
@@ -233,7 +233,7 @@ var verifyRemoveCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		resp, err := client.RemoveVerifyPRs(cmd.Context(), runbookNumber, api.RemoveVerifyPRsRequest{
+		resp, err := client.RemoveVerifyPRs(cmd.Context(), reviewNumber, api.RemoveVerifyPRsRequest{
 			PRNumbers:   prs,
 			Criteria:    criteria,
 			BaseVersion: f.ExpectedVersion,
@@ -242,12 +242,12 @@ var verifyRemoveCmd = &cobra.Command{
 		})
 		if err != nil {
 			// No base version: the PRs may already be out, so a retry hint would mislead.
-			return stackedVerifyError(err, runbookNumber, 0)
+			return stackedVerifyError(err, reviewNumber, 0)
 		}
 		if f.JSON {
 			return printJSON(newStackedSessionJSON(resp))
 		}
-		id := formatRunbookID(resp.RunbookNumber)
+		id := formatReviewID(resp.ReviewNumber)
 		fmt.Printf("%s %s removed from %s%s\n", colors.Success("✓"), formatPRList(prs), id, formatVersion(resp.Version))
 		fmt.Print(formatMembers(resp.Members))
 		fmt.Printf("  %s\n", colors.Faint("Their checks stay pending until they're in a review: aviator verify add --new "+
@@ -270,7 +270,7 @@ var verifyReadyCmd = &cobra.Command{
 		"approved, or queued. `aviator verify draft` moves it back to draft.",
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		runbookNumber, err := parseRunbookID(args[0])
+		reviewNumber, err := parseReviewID(args[0])
 		if err != nil {
 			return err
 		}
@@ -278,14 +278,14 @@ var verifyReadyCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		resp, err := client.MarkVerifyReady(cmd.Context(), runbookNumber)
+		resp, err := client.MarkVerifyReady(cmd.Context(), reviewNumber)
 		if err != nil {
-			return stackedVerifyError(err, runbookNumber, 0)
+			return stackedVerifyError(err, reviewNumber, 0)
 		}
 		if verifyReadyFlags.JSON {
 			return printJSON(newStackedSessionJSON(resp))
 		}
-		id := formatRunbookID(resp.RunbookNumber)
+		id := formatReviewID(resp.ReviewNumber)
 		fmt.Printf("%s %s marked ready\n", colors.Success("✓"), id)
 		fmt.Print(formatMembers(resp.Members))
 		return nil
@@ -305,7 +305,7 @@ var verifyDraftCmd = &cobra.Command{
 		"A verification already running finishes, and the PRs' checks stay as they are.",
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		runbookNumber, err := parseRunbookID(args[0])
+		reviewNumber, err := parseReviewID(args[0])
 		if err != nil {
 			return err
 		}
@@ -313,14 +313,14 @@ var verifyDraftCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		resp, err := client.MarkVerifyDraft(cmd.Context(), runbookNumber)
+		resp, err := client.MarkVerifyDraft(cmd.Context(), reviewNumber)
 		if err != nil {
-			return stackedVerifyError(err, runbookNumber, 0)
+			return stackedVerifyError(err, reviewNumber, 0)
 		}
 		if verifyDraftFlags.JSON {
 			return printJSON(newStackedSessionJSON(resp))
 		}
-		id := formatRunbookID(resp.RunbookNumber)
+		id := formatReviewID(resp.ReviewNumber)
 		fmt.Printf("%s %s is a draft again\n", colors.Success("✓"), id)
 		fmt.Print(formatMembers(resp.Members))
 		fmt.Printf("  %s\n", colors.Faint("Add PRs with aviator verify add "+id+" --pr <number>, then aviator verify ready "+id))
@@ -365,15 +365,15 @@ func formatPRFlags(prs []int) string {
 
 // stackedVerifyError turns the stacked-session refusals into the next step to
 // take. baseVersion is the version an add was based on, 0 otherwise.
-func stackedVerifyError(err error, runbookNumber, baseVersion int) error {
+func stackedVerifyError(err error, reviewNumber, baseVersion int) error {
 	var apiErr *api.Error
 	if !errors.As(err, &apiErr) {
 		return err
 	}
-	// runbookNumber is 0 for add --new, which has no review yet.
-	id := formatRunbookID(runbookNumber)
+	// reviewNumber is 0 for add --new, which has no review yet.
+	id := formatReviewID(reviewNumber)
 	stackOf := "the stack of " + id
-	if runbookNumber == 0 {
+	if reviewNumber == 0 {
 		stackOf = "the stack"
 	}
 	switch apiErr.Code {
@@ -435,7 +435,7 @@ type stackedSessionJSON struct {
 
 func newStackedSessionJSON(s *api.StackedVerifySession) stackedSessionJSON {
 	return stackedSessionJSON{
-		sessionRef: newSessionRef(s.RunbookNumber, s.URL),
+		sessionRef: newSessionRef(s.ReviewNumber, s.URL),
 		Title:      s.Title,
 		State:      s.State,
 		Version:    s.Version,

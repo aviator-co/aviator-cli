@@ -24,7 +24,7 @@ type DismissCriteriaRequest struct {
 
 // DismissCriteriaResponse is the response from POST /api/v1/verify/<n>/dismissals.
 type DismissCriteriaResponse struct {
-	RunbookNumber  int  `json:"runbook_number"`
+	ReviewNumber   int  `json:"runbook_number"`
 	NewVersion     *int `json:"new_version"`
 	Waived         int  `json:"waived"`
 	Deleted        int  `json:"deleted"`
@@ -34,9 +34,9 @@ type DismissCriteriaResponse struct {
 
 // DismissCriteria deletes or waives task criteria and waives invariants on a session.
 func (c *Client) DismissCriteria(
-	ctx context.Context, runbookNumber int, req DismissCriteriaRequest,
+	ctx context.Context, reviewNumber int, req DismissCriteriaRequest,
 ) (*DismissCriteriaResponse, error) {
-	path := fmt.Sprintf("/api/v1/verify/%d/dismissals", runbookNumber)
+	path := fmt.Sprintf("/api/v1/verify/%d/dismissals", reviewNumber)
 	var out DismissCriteriaResponse
 	if err := c.postJSON(ctx, path, req, &out); err != nil {
 		return nil, err

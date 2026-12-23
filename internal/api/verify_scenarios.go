@@ -9,11 +9,11 @@ import (
 // VerifyScenarios is the response from
 // GET /api/v1/verify/<n>/runs/<run>/scenarios.
 type VerifyScenarios struct {
-	RunbookNumber int           `json:"runbook_number"`
-	RunID         int           `json:"run_id"`
-	RunStatus     string        `json:"run_status"`
-	CommitSHA     *string       `json:"commit_sha"`
-	ScenarioRuns  []ScenarioRun `json:"scenario_runs"`
+	ReviewNumber int           `json:"runbook_number"`
+	RunID        int           `json:"run_id"`
+	RunStatus    string        `json:"run_status"`
+	CommitSHA    *string       `json:"commit_sha"`
+	ScenarioRuns []ScenarioRun `json:"scenario_runs"`
 }
 
 // ScenarioRun is one scenario's execution within a verification run. Reused
@@ -70,12 +70,12 @@ type Evidence struct {
 
 // GetVerifyScenarios fetches the scenario runs behind a verification run, or
 // behind the session's latest run when runID is 0.
-func (c *Client) GetVerifyScenarios(ctx context.Context, runbookNumber, runID int) (*VerifyScenarios, error) {
+func (c *Client) GetVerifyScenarios(ctx context.Context, reviewNumber, runID int) (*VerifyScenarios, error) {
 	run := "latest"
 	if runID != 0 {
 		run = strconv.Itoa(runID)
 	}
-	path := fmt.Sprintf("/api/v1/verify/%d/runs/%s/scenarios", runbookNumber, run)
+	path := fmt.Sprintf("/api/v1/verify/%d/runs/%s/scenarios", reviewNumber, run)
 	var out VerifyScenarios
 	if err := c.getJSON(ctx, path, nil, &out); err != nil {
 		return nil, err

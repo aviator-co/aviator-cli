@@ -20,7 +20,7 @@ var cancelCmd = &cobra.Command{
 		"its preview environment is freed. Start a new one with `aviator verify r/<number>`.",
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		runbookNumber, err := parseRunbookID(args[0])
+		reviewNumber, err := parseReviewID(args[0])
 		if err != nil {
 			return err
 		}
@@ -28,19 +28,19 @@ var cancelCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		resp, err := client.CancelVerifyRun(cmd.Context(), runbookNumber)
+		resp, err := client.CancelVerifyRun(cmd.Context(), reviewNumber)
 		if err != nil {
 			return err
 		}
 		if cancelFlags.JSON {
 			return printJSON(cancelJSON{
-				sessionRef: newSessionRef(resp.RunbookNumber, resp.URL),
+				sessionRef: newSessionRef(resp.ReviewNumber, resp.URL),
 				RunID:      resp.RunID,
 				RunStatus:  resp.RunStatus,
 			})
 		}
 		fmt.Printf("%s Verification run %d cancelled on %s\n",
-			colors.Success("✓"), resp.RunID, formatRunbookID(resp.RunbookNumber))
+			colors.Success("✓"), resp.RunID, formatReviewID(resp.ReviewNumber))
 		fmt.Printf("  URL: %s\n", resp.URL)
 		return nil
 	},

@@ -38,7 +38,7 @@ func assertJSONFields(t *testing.T, got, want map[string]any) {
 // human output, so the keys are the contract.
 func TestVerifySubmitJSON(t *testing.T) {
 	got := decodeJSON(t, newVerifySubmitJSON(&api.SubmitVerifyResponse{
-		RunbookNumber:      123,
+		ReviewNumber:       123,
 		URL:                "https://app.aviator.co/r/123",
 		WorkingBranch:      "feature",
 		TargetBranch:       "main",
@@ -62,8 +62,8 @@ func TestVerifySubmitJSON(t *testing.T) {
 // caller can read the field instead of discovering it went missing.
 func TestVerifySubmitJSONKeepsEmptyFields(t *testing.T) {
 	got := decodeJSON(t, newVerifySubmitJSON(&api.SubmitVerifyResponse{
-		RunbookNumber: 7,
-		URL:           "https://app.aviator.co/r/7",
+		ReviewNumber: 7,
+		URL:          "https://app.aviator.co/r/7",
 	}))
 	assertJSONFields(t, got, map[string]any{
 		"id":                  "r/7",
@@ -80,7 +80,7 @@ func TestVerifySubmitJSONKeepsEmptyFields(t *testing.T) {
 // Same contract as verifySubmitJSON: callers parse these keys.
 func TestVerifyRunJSON(t *testing.T) {
 	got := decodeJSON(t, newVerifyRunJSON(&api.TriggerVerifyRunResponse{
-		RunbookNumber:     42,
+		ReviewNumber:      42,
 		URL:               "https://app.aviator.co/r/42",
 		RunID:             1234,
 		RunStatus:         "pending",
@@ -101,8 +101,8 @@ func TestVerifyRunJSON(t *testing.T) {
 
 func TestVerifyRunJSONKeepsEmptyFields(t *testing.T) {
 	got := decodeJSON(t, newVerifyRunJSON(&api.TriggerVerifyRunResponse{
-		RunbookNumber: 7,
-		Deduplicated:  true,
+		ReviewNumber: 7,
+		Deduplicated: true,
 	}))
 	assertJSONFields(t, got, map[string]any{
 		"id":                  "r/7",

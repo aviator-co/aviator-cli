@@ -98,7 +98,7 @@ type ListCommentsResponse struct {
 
 // ListComments fetches one page of a session's comment threads.
 func (c *Client) ListComments(
-	ctx context.Context, runbookNumber int, params ListCommentsParams,
+	ctx context.Context, reviewNumber int, params ListCommentsParams,
 ) (*ListCommentsResponse, error) {
 	query := url.Values{}
 	if params.Status != "" {
@@ -109,7 +109,7 @@ func (c *Client) ListComments(
 	}
 	setPage(query, params.Page, params.PerPage)
 	var out ListCommentsResponse
-	if err := c.getJSON(ctx, commentsPath(runbookNumber), query, &out); err != nil {
+	if err := c.getJSON(ctx, commentsPath(reviewNumber), query, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
@@ -117,17 +117,17 @@ func (c *Client) ListComments(
 
 // GetCommentThread fetches the thread holding commentID, which may be any of
 // its comments.
-func (c *Client) GetCommentThread(ctx context.Context, runbookNumber int, commentID string) (*CommentThread, error) {
+func (c *Client) GetCommentThread(ctx context.Context, reviewNumber int, commentID string) (*CommentThread, error) {
 	var out struct {
 		Thread CommentThread `json:"thread"`
 	}
-	path := commentsPath(runbookNumber) + "/" + url.PathEscape(commentID)
+	path := commentsPath(reviewNumber) + "/" + url.PathEscape(commentID)
 	if err := c.getJSON(ctx, path, nil, &out); err != nil {
 		return nil, err
 	}
 	return &out.Thread, nil
 }
 
-func commentsPath(runbookNumber int) string {
-	return fmt.Sprintf("/api/v1/verify/%d/comments", runbookNumber)
+func commentsPath(reviewNumber int) string {
+	return fmt.Sprintf("/api/v1/verify/%d/comments", reviewNumber)
 }

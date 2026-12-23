@@ -44,7 +44,7 @@ func (e *MaybeAppliedError) Unwrap() error { return e.Err }
 // /api/v1/verify/<n>/comments as is. The server's strict models validate it
 // and apply each item on its own; decoding and re-encoding it here would drop
 // nulls and unknown keys before the server could see them.
-func (c *Client) ApplyComments(ctx context.Context, runbookNumber int, body []byte) (*ApplyCommentsResponse, error) {
+func (c *Client) ApplyComments(ctx context.Context, reviewNumber int, body []byte) (*ApplyCommentsResponse, error) {
 	// Resolve the credential first so a failure to get one isn't taken for a
 	// failure after sending; the request reuses the cached token.
 	if _, err := c.tokens.Token(ctx); err != nil {
@@ -55,7 +55,7 @@ func (c *Client) ApplyComments(ctx context.Context, runbookNumber int, body []by
 	long := *c
 	long.http = &hc
 	var out ApplyCommentsResponse
-	if err := long.doPayload(ctx, http.MethodPost, commentsPath(runbookNumber), body, &out); err != nil {
+	if err := long.doPayload(ctx, http.MethodPost, commentsPath(reviewNumber), body, &out); err != nil {
 		var ae *Error
 		var re *renewError
 		if errors.As(err, &re) || (errors.As(err, &ae) && ae.Status < http.StatusInternalServerError) {

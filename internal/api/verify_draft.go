@@ -9,10 +9,10 @@ type MarkVerifyDraftRequest struct{}
 // MarkVerifyDraft moves a ready stacked session back to draft. A running
 // verification finishes.
 func (c *Client) MarkVerifyDraft(
-	ctx context.Context, runbookNumber int,
+	ctx context.Context, reviewNumber int,
 ) (*StackedVerifySession, error) {
 	var out StackedVerifySession
-	if err := c.postJSON(ctx, verifyStackPath(runbookNumber, "draft"), MarkVerifyDraftRequest{}, &out); err != nil {
+	if err := c.postJSON(ctx, verifyStackPath(reviewNumber, "draft"), MarkVerifyDraftRequest{}, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil

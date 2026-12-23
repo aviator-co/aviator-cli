@@ -150,19 +150,19 @@ func TestNewStackedVerify(t *testing.T) {
 
 			resp, err := newTestClient(srv).NewStackedVerify(context.Background(), NewStackedVerifyRequest{
 				Repository: Repository{Org: "acme", Name: "web"}, PRNumbers: []int{103, 104},
-				Intent: "top half", Criteria: []string{"two"}, FromRunbookNumber: tc.from,
+				Intent: "top half", Criteria: []string{"two"}, FromReviewNumber: tc.from,
 			})
 			if err != nil {
 				t.Fatalf("unexpected error: %v", err)
 			}
-			if resp.RunbookNumber != 57 || *resp.State != "active" {
+			if resp.ReviewNumber != 57 || *resp.State != "active" {
 				t.Errorf("resp = %+v", resp)
 			}
 		})
 	}
 }
 
-func TestGetRunbookDetailStackedFields(t *testing.T) {
+func TestGetSessionDetailStackedFields(t *testing.T) {
 	for _, tc := range []struct {
 		name, body  string
 		wantState   string
@@ -177,7 +177,7 @@ func TestGetRunbookDetailStackedFields(t *testing.T) {
 			}))
 			defer srv.Close()
 
-			d, err := newTestClient(srv).GetRunbookDetail(context.Background(), 42, nil)
+			d, err := newTestClient(srv).GetSessionDetail(context.Background(), 42, nil)
 			if err != nil {
 				t.Fatalf("unexpected error: %v", err)
 			}

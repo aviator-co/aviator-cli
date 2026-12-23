@@ -41,18 +41,18 @@ var specbitsListCmd = &cobra.Command{
 	Short: "List a session's current specbits",
 	Args:  cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		runbookNumber, set, err := fetchSpecbits(cmd, args[0])
+		reviewNumber, set, err := fetchSpecbits(cmd, args[0])
 		if err != nil {
 			return err
 		}
 		if specbitsFlags.JSON {
-			return printJSON(newSpecbitSetResponseJSON(runbookNumber, set))
+			return printJSON(newSpecbitSetResponseJSON(reviewNumber, set))
 		}
 		if set == nil {
-			fmt.Println(noSpecbitsMessage(runbookNumber))
+			fmt.Println(noSpecbitsMessage(reviewNumber))
 			return nil
 		}
-		fmt.Print(formatSpecbitSet(runbookNumber, set))
+		fmt.Print(formatSpecbitSet(reviewNumber, set))
 		return nil
 	},
 }
@@ -62,19 +62,19 @@ var specbitsShowCmd = &cobra.Command{
 	Short: "Show one specbit in full, with its raw Mermaid source",
 	Args:  cobra.ExactArgs(2),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		runbookNumber, set, err := fetchSpecbits(cmd, args[0])
+		reviewNumber, set, err := fetchSpecbits(cmd, args[0])
 		if err != nil {
 			return err
 		}
 		if set == nil {
-			return errors.New(noSpecbitsMessage(runbookNumber))
+			return errors.New(noSpecbitsMessage(reviewNumber))
 		}
-		a, err := findSpecbit(runbookNumber, set, args[1])
+		a, err := findSpecbit(reviewNumber, set, args[1])
 		if err != nil {
 			return err
 		}
 		if specbitsFlags.JSON {
-			return printJSON(newSpecbitShowJSON(runbookNumber, set, a))
+			return printJSON(newSpecbitShowJSON(reviewNumber, set, a))
 		}
 		fmt.Print(formatSpecbitDetail(set, a))
 		return nil
@@ -82,7 +82,7 @@ var specbitsShowCmd = &cobra.Command{
 }
 
 func fetchSpecbits(cmd *cobra.Command, arg string) (int, *api.SpecbitSet, error) {
-	runbookNumber, err := parseRunbookID(arg)
+	reviewNumber, err := parseReviewID(arg)
 	if err != nil {
 		return 0, nil, err
 	}
@@ -90,21 +90,21 @@ func fetchSpecbits(cmd *cobra.Command, arg string) (int, *api.SpecbitSet, error)
 	if err != nil {
 		return 0, nil, err
 	}
-	resp, err := client.GetSpecbits(cmd.Context(), runbookNumber)
+	resp, err := client.GetSpecbits(cmd.Context(), reviewNumber)
 	if err != nil {
 		return 0, nil, specbitsError(err)
 	}
-	return runbookNumber, resp.SpecbitSet, nil
+	return reviewNumber, resp.SpecbitSet, nil
 }
 
-func noSpecbitsMessage(runbookNumber int) string {
-	return fmt.Sprintf("No specbits on %s yet. aviator specbits submit adds them.", formatRunbookID(runbookNumber))
+func noSpecbitsMessage(reviewNumber int) string {
+	return fmt.Sprintf("No specbits on %s yet. aviator specbits submit adds them.", formatReviewID(reviewNumber))
 }
 
 // findSpecbit looks up the specbit whose id arg is, as a bare number or
 // the #<number> form list prints, and lists the ones there are when it isn't
 // one of them.
-func findSpecbit(runbookNumber int, set *api.SpecbitSet, arg string) (*api.Specbit, error) {
+func findSpecbit(reviewNumber int, set *api.SpecbitSet, arg string) (*api.Specbit, error) {
 	id, err := parseID("specbit", arg)
 	if err == nil {
 		for i := range set.Specbits {
@@ -119,7 +119,7 @@ func findSpecbit(runbookNumber int, set *api.SpecbitSet, arg string) (*api.Specb
 	} else {
 		fmt.Fprintf(&b, "no specbit #%d", id)
 	}
-	fmt.Fprintf(&b, ". The specbits on %s are:", formatRunbookID(runbookNumber))
+	fmt.Fprintf(&b, ". The specbits on %s are:", formatReviewID(reviewNumber))
 	for i := range set.Specbits {
 		fmt.Fprintf(&b, "\n  #%d  %s", set.Specbits[i].ID, set.Specbits[i].Title)
 	}
@@ -195,7 +195,7 @@ var specbitsSubmitCmd = &cobra.Command{
 		"(aviator login or a personal token).",
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		runbookNumber, err := parseRunbookID(args[0])
+		reviewNumber, err := parseReviewID(args[0])
 		if err != nil {
 			return err
 		}
@@ -211,19 +211,19 @@ var specbitsSubmitCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		resp, err := client.SubmitSpecbits(cmd.Context(), runbookNumber, body)
+		resp, err := client.SubmitSpecbits(cmd.Context(), reviewNumber, body)
 		if err != nil {
 			return specbitsError(err)
 		}
 		if specbitsFlags.JSON {
-			return printJSON(newSpecbitSetResponseJSON(runbookNumber, resp.SpecbitSet))
+			return printJSON(newSpecbitSetResponseJSON(reviewNumber, resp.SpecbitSet))
 		}
 		count := 0
 		if resp.SpecbitSet != nil {
 			count = len(resp.SpecbitSet.Specbits)
 		}
 		fmt.Printf("%s %s: %s submitted\n", colors.Success("✓"),
-			formatRunbookID(runbookNumber), english.Plural(count, "specbit", ""))
+			formatReviewID(reviewNumber), english.Plural(count, "specbit", ""))
 		return nil
 	},
 }

@@ -62,7 +62,7 @@ func TestBuildDismissalsRejects(t *testing.T) {
 func TestDismissJSON(t *testing.T) {
 	version := 6
 	got := decodeJSON(t, newDismissJSON(&api.DismissCriteriaResponse{
-		RunbookNumber: 123, NewVersion: &version, Deleted: 2, Waived: 1, CriteriaCount: 3,
+		ReviewNumber: 123, NewVersion: &version, Deleted: 2, Waived: 1, CriteriaCount: 3,
 	}))
 	assertJSONFields(t, got, map[string]any{
 		"id":              "r/123",

@@ -186,7 +186,7 @@ func runVerifySubmit(cmd *cobra.Command) error {
 	}
 
 	fmt.Printf("%s Verify submission created: %s\n", colors.Success("✓"), resp.URL)
-	fmt.Printf("  Review %s\n", formatRunbookID(resp.RunbookNumber))
+	fmt.Printf("  Review %s\n", formatReviewID(resp.ReviewNumber))
 	if resp.WorkingBranch != "" {
 		fmt.Printf("  Working branch: %s\n", resp.WorkingBranch)
 	}
@@ -200,10 +200,10 @@ func runVerifySubmit(cmd *cobra.Command) error {
 	// Both flags send draft: true, so the hint follows the flag, not resp.Draft.
 	if verifyFlags.ExternalEvidence {
 		fmt.Printf("  Draft: runs once evidence for the PR's head commit is submitted\n")
-		fmt.Printf("  %s\n", colors.Faint("Submit what you saw with: aviator evidence submit "+formatRunbookID(resp.RunbookNumber)+" <manifest>"))
+		fmt.Printf("  %s\n", colors.Faint("Submit what you saw with: aviator evidence submit "+formatReviewID(resp.ReviewNumber)+" <manifest>"))
 	}
 	if verifyFlags.Draft {
-		id := formatRunbookID(resp.RunbookNumber)
+		id := formatReviewID(resp.ReviewNumber)
 		fmt.Printf("  %s\n", colors.Faint("Draft: add the stack's PRs with aviator verify add "+id+
 			" --pr <number>, then aviator verify ready "+id))
 	}
@@ -228,7 +228,7 @@ func runVerifyTrigger(cmd *cobra.Command, arg string) error {
 		}
 	}
 
-	runbookNumber, err := parseRunbookID(arg)
+	reviewNumber, err := parseReviewID(arg)
 	if err != nil {
 		return err
 	}
@@ -242,16 +242,16 @@ func runVerifyTrigger(cmd *cobra.Command, arg string) error {
 		PreviewConfigName:  verifyFlags.Preview,
 		RegenerateFeedback: strings.TrimSpace(verifyFlags.RegenerateScenarios),
 	}
-	resp, err := client.TriggerVerifyRun(cmd.Context(), runbookNumber, req)
+	resp, err := client.TriggerVerifyRun(cmd.Context(), reviewNumber, req)
 	if err != nil {
-		return stackedVerifyError(err, runbookNumber, 0)
+		return stackedVerifyError(err, reviewNumber, 0)
 	}
 	warnPreviewNotApplied(verifyFlags.Preview, resp.PreviewConfigName)
 	if verifyFlags.JSON {
 		return printJSON(newVerifyRunJSON(resp))
 	}
 
-	id := formatRunbookID(resp.RunbookNumber)
+	id := formatReviewID(resp.ReviewNumber)
 	if resp.Deduplicated {
 		fmt.Printf("%s %s already has an equivalent run at this commit and criteria version\n",
 			colors.Success("✓"), id)
@@ -312,7 +312,7 @@ type verifySubmitJSON struct {
 
 func newVerifySubmitJSON(resp *api.SubmitVerifyResponse) verifySubmitJSON {
 	return verifySubmitJSON{
-		sessionRef:        newSessionRef(resp.RunbookNumber, resp.URL),
+		sessionRef:        newSessionRef(resp.ReviewNumber, resp.URL),
 		WorkingBranch:     resp.WorkingBranch,
 		TargetBranch:      resp.TargetBranch,
 		CriteriaCount:     len(resp.AcceptanceCriteria),
@@ -333,7 +333,7 @@ type verifyRunJSON struct {
 
 func newVerifyRunJSON(resp *api.TriggerVerifyRunResponse) verifyRunJSON {
 	return verifyRunJSON{
-		sessionRef:        newSessionRef(resp.RunbookNumber, resp.URL),
+		sessionRef:        newSessionRef(resp.ReviewNumber, resp.URL),
 		RunID:             resp.RunID,
 		RunStatus:         resp.RunStatus,
 		Deduplicated:      resp.Deduplicated,

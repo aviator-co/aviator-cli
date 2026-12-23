@@ -10,17 +10,17 @@ import (
 	"emperror.dev/errors"
 )
 
-// RunbookDetail is the response from GET /api/v1/runbook/<n>/detail. The
+// SessionDetail is the response from GET /api/v1/verify/<n>/detail. The
 // per-field sections are only populated when requested (or when no fields are
 // specified, in which case all are returned).
-type RunbookDetail struct {
-	RunbookNumber      int               `json:"runbook_number"`
+type SessionDetail struct {
+	ReviewNumber       int               `json:"runbook_number"`
 	URL                string            `json:"url"`
-	RunbookVersion     *int              `json:"runbook_version"`
+	ReviewVersion      *int              `json:"runbook_version"`
 	Title              *string           `json:"title,omitempty"`
 	Intent             *string           `json:"intent,omitempty"`
 	SpecFiles          []DetailSpecFile  `json:"spec_files,omitempty"`
-	RunbookState       *RunbookState     `json:"runbook_state,omitempty"`
+	Branches           *SessionBranches  `json:"runbook_state,omitempty"`
 	AcceptanceCriteria []DetailCriterion `json:"acceptance_criteria,omitempty"`
 	LatestVerification *VerificationRun  `json:"latest_verification,omitempty"`
 	// WaitingSubmission is the submitted evidence no run has started yet.
@@ -54,15 +54,15 @@ type WaitingSubmission struct {
 	Complete    bool    `json:"complete"`
 }
 
-// DetailSpecFile is a spec document attached to a runbook.
+// DetailSpecFile is a spec document attached to a review.
 type DetailSpecFile struct {
 	Filename string `json:"filename"`
 	Content  string `json:"content"`
 	MimeType string `json:"mime_type"`
 }
 
-// RunbookState describes the branches of a session.
-type RunbookState struct {
+// SessionBranches describes the branches of a session.
+type SessionBranches struct {
 	TargetBranch  *string `json:"target_branch"`
 	WorkingBranch *string `json:"working_branch"`
 }
@@ -82,7 +82,7 @@ type VerificationRun struct {
 	Status            string            `json:"status"`
 	TriggerSource     string            `json:"trigger_source"`
 	EvaluatorOnly     bool              `json:"evaluator_only"`
-	RunbookVersion    *int              `json:"runbook_version"`
+	ReviewVersion     *int              `json:"runbook_version"`
 	CommitSHA         *string           `json:"commit_sha"`
 	CriteriaTotal     int               `json:"criteria_total"`
 	CriteriaPassed    int               `json:"criteria_passed"`
@@ -112,18 +112,22 @@ type CriterionResult struct {
 	Location            json.RawMessage `json:"location"`
 }
 
-// GetRunbookDetail fetches a session's detail. When fields is non-empty, only
+// GetSessionDetail fetches a session's detail. When fields is non-empty, only
 // those sections are requested via the fields query parameter.
-func (c *Client) GetRunbookDetail(
-	ctx context.Context, runbookNumber int, fields []string,
-) (*RunbookDetail, error) {
+func (c *Client) GetSessionDetail(
+	ctx context.Context, reviewNumber int, fields []string,
+) (*SessionDetail, error) {
 	var raw json.RawMessage
-	if err := c.getJSON(
-		ctx, runbookDetailPath(runbookNumber), runbookDetailQuery(fields), &raw,
-	); err != nil {
+	query := sessionDetailQuery(fields)
+	err := c.getJSON(ctx, fmt.Sprintf("/api/v1/verify/%d/detail", reviewNumber), query, &raw)
+	// TODO: drop the fallback once self-managed backends have the /verify/<n>/detail route.
+	if IsMissingRoute(err) {
+		err = c.getJSON(ctx, fmt.Sprintf("/api/v1/runbook/%d/detail", reviewNumber), query, &raw)
+	}
+	if err != nil {
 		return nil, err
 	}
-	var out RunbookDetail
+	var out SessionDetail
 	if err := json.Unmarshal(raw, &out); err != nil {
 		return nil, errors.Wrap(err, "failed to decode session detail")
 	}
@@ -133,11 +137,7 @@ func (c *Client) GetRunbookDetail(
 	return &out, nil
 }
 
-func runbookDetailPath(runbookNumber int) string {
-	return fmt.Sprintf("/api/v1/runbook/%d/detail", runbookNumber)
-}
-
-func runbookDetailQuery(fields []string) url.Values {
+func sessionDetailQuery(fields []string) url.Values {
 	if len(fields) == 0 {
 		return nil
 	}

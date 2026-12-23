@@ -38,7 +38,7 @@ var decisionsListCmd = &cobra.Command{
 	Short: "List a session's decisions (e.g. aviator decisions list r/123 --status open)",
 	Args:  cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		runbookNumber, err := parseRunbookID(args[0])
+		reviewNumber, err := parseReviewID(args[0])
 		if err != nil {
 			return err
 		}
@@ -47,7 +47,7 @@ var decisionsListCmd = &cobra.Command{
 			return err
 		}
 		f := &decisionsListFlags
-		resp, err := client.ListDecisions(cmd.Context(), runbookNumber, api.ListDecisionsParams{
+		resp, err := client.ListDecisions(cmd.Context(), reviewNumber, api.ListDecisionsParams{
 			Status:  f.Status,
 			Page:    f.Page,
 			PerPage: f.Limit,
@@ -56,12 +56,12 @@ var decisionsListCmd = &cobra.Command{
 			return err
 		}
 		if decisionsFlags.JSON {
-			out := newDecisionListJSON(runbookNumber, resp.Decisions)
+			out := newDecisionListJSON(reviewNumber, resp.Decisions)
 			out.HasMore = &resp.HasMore
 			return printJSON(out)
 		}
 		if len(resp.Decisions) == 0 {
-			fmt.Println(noDecisionsMessage(runbookNumber))
+			fmt.Println(noDecisionsMessage(reviewNumber))
 			return nil
 		}
 		fmt.Print(formatDecisionTable(resp.Decisions))
@@ -74,15 +74,15 @@ var decisionsListCmd = &cobra.Command{
 
 // noDecisionsMessage says what was listed, and past the last page says that
 // instead, since "no decisions" there would be a lie.
-func noDecisionsMessage(runbookNumber int) string {
+func noDecisionsMessage(reviewNumber int) string {
 	if decisionsListFlags.Page > 1 {
 		return fmt.Sprintf("Nothing on page %d, the listing ends before it. Try a lower --page.",
 			decisionsListFlags.Page)
 	}
 	if status := decisionsListFlags.Status; status != "" {
-		return fmt.Sprintf("No %s decisions on %s.", status, formatRunbookID(runbookNumber))
+		return fmt.Sprintf("No %s decisions on %s.", status, formatReviewID(reviewNumber))
 	}
-	return fmt.Sprintf("No decisions on %s.", formatRunbookID(runbookNumber))
+	return fmt.Sprintf("No decisions on %s.", formatReviewID(reviewNumber))
 }
 
 var decisionsShowCmd = &cobra.Command{
@@ -90,7 +90,7 @@ var decisionsShowCmd = &cobra.Command{
 	Short: "Show one decision with its comment thread",
 	Args:  cobra.ExactArgs(2),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		runbookNumber, err := parseRunbookID(args[0])
+		reviewNumber, err := parseReviewID(args[0])
 		if err != nil {
 			return err
 		}
@@ -102,7 +102,7 @@ var decisionsShowCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		d, err := client.GetDecision(cmd.Context(), runbookNumber, decisionID)
+		d, err := client.GetDecision(cmd.Context(), reviewNumber, decisionID)
 		if err != nil {
 			return err
 		}
@@ -154,7 +154,7 @@ var decisionsApplyCmd = &cobra.Command{
 		"decision has to be reopened first.",
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		runbookNumber, err := parseRunbookID(args[0])
+		reviewNumber, err := parseReviewID(args[0])
 		if err != nil {
 			return err
 		}
@@ -166,15 +166,15 @@ var decisionsApplyCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		resp, err := client.ApplyDecisions(cmd.Context(), runbookNumber, body)
+		resp, err := client.ApplyDecisions(cmd.Context(), reviewNumber, body)
 		if err != nil {
 			return err
 		}
 		if decisionsFlags.JSON {
-			return printJSON(newDecisionListJSON(runbookNumber, resp.Decisions))
+			return printJSON(newDecisionListJSON(reviewNumber, resp.Decisions))
 		}
 		fmt.Printf("%s %s: %s recorded\n", colors.Success("✓"),
-			formatRunbookID(runbookNumber), english.Plural(len(resp.Decisions), "decision", ""))
+			formatReviewID(reviewNumber), english.Plural(len(resp.Decisions), "decision", ""))
 		fmt.Print(formatDecisionTable(resp.Decisions))
 		return nil
 	},

@@ -93,7 +93,7 @@ var commentsApplyCmd = &cobra.Command{
 		"`aviator comments list` before resending.",
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		runbookNumber, err := parseRunbookID(args[0])
+		reviewNumber, err := parseReviewID(args[0])
 		if err != nil {
 			return err
 		}
@@ -105,16 +105,16 @@ var commentsApplyCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		resp, err := client.ApplyComments(cmd.Context(), runbookNumber, body)
+		resp, err := client.ApplyComments(cmd.Context(), reviewNumber, body)
 		if err != nil {
 			return commentsApplyError(err)
 		}
 		if commentsFlags.JSON {
-			if err := printJSON(newCommentResultsJSON(runbookNumber, resp.Results)); err != nil {
+			if err := printJSON(newCommentResultsJSON(reviewNumber, resp.Results)); err != nil {
 				return err
 			}
 		} else {
-			fmt.Print(formatCommentResults(runbookNumber, resp.Results))
+			fmt.Print(formatCommentResults(reviewNumber, resp.Results))
 		}
 		return commentResultsError(resp.Results)
 	},
@@ -122,10 +122,10 @@ var commentsApplyCmd = &cobra.Command{
 
 // formatCommentResults renders one line per item, in request order, with the
 // thread's id when it applied and the error when it didn't.
-func formatCommentResults(runbookNumber int, results []api.CommentResult) string {
+func formatCommentResults(reviewNumber int, results []api.CommentResult) string {
 	var b strings.Builder
 	failed := countFailed(results)
-	fmt.Fprintf(&b, "%s: %s applied, %d failed\n", formatRunbookID(runbookNumber),
+	fmt.Fprintf(&b, "%s: %s applied, %d failed\n", formatReviewID(reviewNumber),
 		english.Plural(len(results)-failed, "item", ""), failed)
 	for i := range results {
 		r := &results[i]
@@ -198,8 +198,8 @@ type commentResultsJSON struct {
 	Results []commentResultJSON `json:"results"`
 }
 
-func newCommentResultsJSON(runbookNumber int, results []api.CommentResult) commentResultsJSON {
-	out := commentResultsJSON{ID: formatRunbookID(runbookNumber), Results: make([]commentResultJSON, 0, len(results))}
+func newCommentResultsJSON(reviewNumber int, results []api.CommentResult) commentResultsJSON {
+	out := commentResultsJSON{ID: formatReviewID(reviewNumber), Results: make([]commentResultJSON, 0, len(results))}
 	for i := range results {
 		r := &results[i]
 		rj := commentResultJSON{OK: r.OK, Error: r.Error, Message: r.Message}

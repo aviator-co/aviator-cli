@@ -12,9 +12,9 @@ import (
 // formatSpecbitSet renders the set's summary, when it has one, and one row
 // per specbit. Title is the last column so the one unpadded cell carries the
 // long text.
-func formatSpecbitSet(runbookNumber int, s *api.SpecbitSet) string {
+func formatSpecbitSet(reviewNumber int, s *api.SpecbitSet) string {
 	var b strings.Builder
-	b.WriteString(colors.Bold(formatRunbookID(runbookNumber)))
+	b.WriteString(colors.Bold(formatReviewID(reviewNumber)))
 	if summary := strings.TrimSpace(deref(s.Summary)); summary != "" {
 		b.WriteString(" " + strings.ReplaceAll(summary, "\n", "\n  "))
 	}
@@ -145,8 +145,8 @@ func newSpecbitSetJSON(s *api.SpecbitSet) *specbitSetJSON {
 	return out
 }
 
-func newSpecbitSetResponseJSON(runbookNumber int, s *api.SpecbitSet) specbitSetResponseJSON {
-	return specbitSetResponseJSON{ID: formatRunbookID(runbookNumber), SpecbitSet: newSpecbitSetJSON(s)}
+func newSpecbitSetResponseJSON(reviewNumber int, s *api.SpecbitSet) specbitSetResponseJSON {
+	return specbitSetResponseJSON{ID: formatReviewID(reviewNumber), SpecbitSet: newSpecbitSetJSON(s)}
 }
 
 // specbitShowJSON is one specbit with the context of the set it came from,
@@ -159,9 +159,9 @@ type specbitShowJSON struct {
 	Specbit   specbitJSON         `json:"specbit"`
 }
 
-func newSpecbitShowJSON(runbookNumber int, set *api.SpecbitSet, a *api.Specbit) specbitShowJSON {
+func newSpecbitShowJSON(reviewNumber int, set *api.SpecbitSet, a *api.Specbit) specbitShowJSON {
 	return specbitShowJSON{
-		ID:        formatRunbookID(runbookNumber),
+		ID:        formatReviewID(reviewNumber),
 		HeadSHA:   set.HeadSHA,
 		Author:    newDecisionAuthorJSON(set.Author),
 		CreatedAt: set.CreatedAt,

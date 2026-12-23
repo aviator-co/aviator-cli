@@ -111,7 +111,7 @@ func formatSessions(sessions []api.SessionSummary, hasMore bool, page int) strin
 	fmt.Fprintln(w, "ID\tBRANCH\tPRS")
 	for _, s := range sessions {
 		fmt.Fprintf(w, "%s\t%s\t%s\n",
-			formatRunbookID(s.RunbookNumber),
+			formatReviewID(s.ReviewNumber),
 			orDash(s.WorkingBranch),
 			formatLinkedPRs(s.PullRequests),
 		)
@@ -147,7 +147,7 @@ type sessionJSON struct {
 	PullRequests  []int  `json:"pull_requests"`
 	Version       *int   `json:"version"`
 	// TODO: drop once the verify-submit skill reads version instead.
-	RunbookVersion *int `json:"runbook_version"`
+	ReviewVersion *int `json:"runbook_version"`
 }
 
 type sessionsJSON struct {
@@ -163,11 +163,11 @@ func newSessionsJSON(sessions []api.SessionSummary, hasMore bool) sessionsJSON {
 			prs = append(prs, pr.Number)
 		}
 		out.Sessions = append(out.Sessions, sessionJSON{
-			sessionRef:     newSessionRef(s.RunbookNumber, s.URL),
-			WorkingBranch:  s.WorkingBranch,
-			PullRequests:   prs,
-			Version:        s.RunbookVersion,
-			RunbookVersion: s.RunbookVersion,
+			sessionRef:    newSessionRef(s.ReviewNumber, s.URL),
+			WorkingBranch: s.WorkingBranch,
+			PullRequests:  prs,
+			Version:       s.ReviewVersion,
+			ReviewVersion: s.ReviewVersion,
 		})
 	}
 	return out

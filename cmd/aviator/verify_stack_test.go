@@ -83,13 +83,13 @@ func TestFormatMembers(t *testing.T) {
 }
 
 func TestShowStackedSession(t *testing.T) {
-	detail := &api.RunbookDetail{
-		RunbookNumber: 42,
-		URL:           "https://app.aviator.co/r/42",
-		State:         ptr("draft"),
-		Members:       []api.SessionMember{{PRNumber: 101, Position: 1, HeadSHA: ptr("abcdef1234")}},
+	detail := &api.SessionDetail{
+		ReviewNumber: 42,
+		URL:          "https://app.aviator.co/r/42",
+		State:        ptr("draft"),
+		Members:      []api.SessionMember{{PRNumber: 101, Position: 1, HeadSHA: ptr("abcdef1234")}},
 	}
-	out := formatRunbookDetail(detail, nil, false)
+	out := formatSessionDetail(detail, nil, false)
 	for _, want := range []string{"State: draft", "1. #101 abcdef1"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("output missing %q\n%s", want, out)
@@ -106,8 +106,8 @@ func TestShowStackedSession(t *testing.T) {
 
 // Unstacked sessions and older backends carry neither field.
 func TestShowUnstackedSession(t *testing.T) {
-	detail := &api.RunbookDetail{RunbookNumber: 7, URL: "https://app.aviator.co/r/7"}
-	out := formatRunbookDetail(detail, nil, false)
+	detail := &api.SessionDetail{ReviewNumber: 7, URL: "https://app.aviator.co/r/7"}
+	out := formatSessionDetail(detail, nil, false)
 	if strings.Contains(out, "State:") || strings.Contains(out, "Members:") {
 		t.Errorf("unexpected stacked lines:\n%s", out)
 	}

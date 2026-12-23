@@ -26,7 +26,7 @@ var resultsCmd = &cobra.Command{
 		"Fixing a failure: " + docsResults + "#fixing-a-failure",
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		runbookNumber, err := parseRunbookID(args[0])
+		reviewNumber, err := parseReviewID(args[0])
 		if err != nil {
 			return err
 		}
@@ -34,7 +34,7 @@ var resultsCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		detail, err := client.GetRunbookDetail(cmd.Context(), runbookNumber, []string{"acceptance_criteria"})
+		detail, err := client.GetSessionDetail(cmd.Context(), reviewNumber, []string{"acceptance_criteria"})
 		if err != nil {
 			return err
 		}
@@ -48,7 +48,7 @@ var resultsCmd = &cobra.Command{
 		}
 		var run *api.VerificationRun
 		if resultsFlags.Run != 0 {
-			if run, err = client.GetVerifyRun(cmd.Context(), runbookNumber, resultsFlags.Run); err != nil {
+			if run, err = client.GetVerifyRun(cmd.Context(), reviewNumber, resultsFlags.Run); err != nil {
 				return err
 			}
 		}
@@ -86,7 +86,7 @@ type resultsJSON struct {
 	sessionRef
 	Version *int `json:"version"`
 	// TODO: drop once the verify-submit skill reads version instead.
-	RunbookVersion     *int                   `json:"runbook_version"`
+	ReviewVersion      *int                   `json:"runbook_version"`
 	LatestVerification *verificationJSON      `json:"latest_verification"`
 	WaitingSubmission  *waitingSubmissionJSON `json:"waiting_submission"`
 }
@@ -110,11 +110,11 @@ func newWaitingSubmissionJSON(w *api.WaitingSubmission) *waitingSubmissionJSON {
 	}
 }
 
-func newResultsJSON(d *api.RunbookDetail) resultsJSON {
+func newResultsJSON(d *api.SessionDetail) resultsJSON {
 	return resultsJSON{
-		sessionRef:         newSessionRef(d.RunbookNumber, d.URL),
-		Version:            d.RunbookVersion,
-		RunbookVersion:     d.RunbookVersion,
+		sessionRef:         newSessionRef(d.ReviewNumber, d.URL),
+		Version:            d.ReviewVersion,
+		ReviewVersion:      d.ReviewVersion,
 		LatestVerification: newVerificationJSON(d.LatestVerification),
 		WaitingSubmission:  newWaitingSubmissionJSON(d.WaitingSubmission),
 	}
@@ -139,16 +139,16 @@ func formatWaitingSubmission(w *api.WaitingSubmission) string {
 
 type resultsRunJSON struct {
 	sessionRef
-	Version        *int              `json:"version"`
-	RunbookVersion *int              `json:"runbook_version"`
-	Run            *verificationJSON `json:"run"`
+	Version       *int              `json:"version"`
+	ReviewVersion *int              `json:"runbook_version"`
+	Run           *verificationJSON `json:"run"`
 }
 
-func newResultsRunJSON(d *api.RunbookDetail, run *api.VerificationRun) resultsRunJSON {
+func newResultsRunJSON(d *api.SessionDetail, run *api.VerificationRun) resultsRunJSON {
 	return resultsRunJSON{
-		sessionRef:     newSessionRef(d.RunbookNumber, d.URL),
-		Version:        d.RunbookVersion,
-		RunbookVersion: d.RunbookVersion,
-		Run:            newVerificationJSON(run),
+		sessionRef:    newSessionRef(d.ReviewNumber, d.URL),
+		Version:       d.ReviewVersion,
+		ReviewVersion: d.ReviewVersion,
+		Run:           newVerificationJSON(run),
 	}
 }

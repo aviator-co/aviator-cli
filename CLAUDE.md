@@ -157,7 +157,7 @@ The CLI targets endpoints in the `mergeit` backend:
 
 - `POST /api/v1/verify` — `{repository:{org,name}, intent, title?,
   acceptance_criteria, working_branch?, target_branch?, spec_file?,
-  preview_config_name?, scenario_guidance?}`. Creates a verify-only runbook session, owned by the
+  preview_config_name?, scenario_guidance?}`. Creates a Verify session, owned by the
   caller, seeded with the criteria. Returns the session with its `title`.
   `preview_config_name` (`--preview`) names
   one of the repo's preview configs; unknown names are a 400 `invalid-input`.
@@ -167,10 +167,12 @@ The CLI targets endpoints in the `mergeit` backend:
   blank flag. It isn't returned or editable, and never reaches the evaluator.
   `draft: true` (`--external-evidence`) creates the session as a draft that
   runs nothing until evidence is submitted; the response echoes `draft`.
-- `GET /api/v1/runbook/` —
+- `GET /api/v1/verify/sessions` —
   `?org=&repo=&working_branch=&pr_number=&all_users=&status=&page=&per_page=`.
-  Lists sessions in a repo, newest first, for `aviator sessions`: the caller's,
-  or everyone's in the account with `all_users=true`, which `--pr` always sends.
+  Lists sessions in a repo under `sessions`, newest first, for `aviator
+  sessions`: the caller's, or everyone's in the account with `all_users=true`,
+  which `--pr` always sends. On a backend without the route, the CLI falls back
+  to `GET /api/v1/runbook/`, which lists them under `runbooks`.
 - `PATCH /api/v1/verify/<n>` — `{intent?, title?, acceptance_criteria?,
   expected_version?, preview_config_name?}`, at least one of intent, title,
   criteria, or preview config; `expected_version` is required with criteria (409
@@ -228,7 +230,8 @@ The CLI targets endpoints in the `mergeit` backend:
   handles and evidence ids. `aviator scenarios --run` picks the run. Without
   `--run` the CLI reads the detail first and asks for
   `waiting_submission.run_id` when there is one, else `latest`.
-- `GET /api/v1/runbook/<n>/detail` — `?fields=` picks the field groups.
+- `GET /api/v1/verify/<n>/detail` — `?fields=` picks the field groups. On a
+  backend without the route, the CLI falls back to `GET /api/v1/runbook/<n>/detail`.
   `title` is the review's title.
   `waiting_submission` (`{run_id, commit_sha, submitted_at, complete}`, or
   null) is evidence submitted since the latest run that no run has started. It
@@ -359,7 +362,7 @@ The CLI targets endpoints in the `mergeit` backend:
 
 - `/api/v1/inbox/attention` — for `aviator attention`. Both methods name
   pull requests by `pull_requests: [{repository, number}]` (`--repo` with
-  one or more `--pr`) or by `session` (the runbook number), which stands for
+  one or more `--pr`) or by `session` (the review number), which stands for
   every open PR linked to it (400 `no-pull-request` when there is none).
   `GET` takes them as `?org=&repo=&pull_number=` (comma-separated) or
   `?session=`, with any token. `POST` takes `{..., give?, give_roles?,
@@ -427,7 +430,7 @@ so they need a user token or an `aviator login` session.
   has no rows to tell by.
 
 When changing a request/response shape, keep it in sync with the backend
-schemas (`src/api/verify.py`, `src/api/runbook.py`, `src/api/invariants.py`,
+schemas (`src/api/verify.py`, `src/api/verify_sessions.py`, `src/api/invariants.py`,
 `src/api/verify_comments.py` in the mergeit repo).
 
 `aviator login` runs an RFC 8414 discovery and an

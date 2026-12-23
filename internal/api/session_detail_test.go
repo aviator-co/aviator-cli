@@ -7,10 +7,34 @@ import (
 	"testing"
 )
 
-func TestGetRunbookDetail(t *testing.T) {
+func TestGetSessionDetailFallsBackToTheLegacyPath(t *testing.T) {
+	var paths []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		paths = append(paths, r.URL.Path)
+		if r.URL.Path != "/api/v1/runbook/123/detail" {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = w.Write([]byte(`{"runbook_number": 123}`))
+	}))
+	defer srv.Close()
+
+	detail, err := newTestClient(srv).GetSessionDetail(context.Background(), 123, nil)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if detail.ReviewNumber != 123 {
+		t.Errorf("runbook_number = %d", detail.ReviewNumber)
+	}
+	if len(paths) != 2 || paths[0] != "/api/v1/verify/123/detail" {
+		t.Errorf("paths = %v", paths)
+	}
+}
+
+func TestGetSessionDetail(t *testing.T) {
 	const body = `{
 		"runbook_number": 123,
-		"url": "https://app.aviator.co/runbook/123",
+		"url": "https://app.aviator.co/r/123",
 		"runbook_version": 4,
 		"runbook_state": {
 			"target_branch": "main",
@@ -38,7 +62,7 @@ func TestGetRunbookDetail(t *testing.T) {
 	}`
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/v1/runbook/123/detail" {
+		if r.URL.Path != "/api/v1/verify/123/detail" {
 			t.Errorf("path = %q", r.URL.Path)
 		}
 		if got := r.URL.Query().Get("fields"); got != "runbook_state,acceptance_criteria" {
@@ -48,23 +72,23 @@ func TestGetRunbookDetail(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	detail, err := newTestClient(srv).GetRunbookDetail(
+	detail, err := newTestClient(srv).GetSessionDetail(
 		context.Background(), 123, []string{"runbook_state", "acceptance_criteria"},
 	)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if detail.RunbookNumber != 123 {
-		t.Errorf("runbook_number = %d", detail.RunbookNumber)
+	if detail.ReviewNumber != 123 {
+		t.Errorf("runbook_number = %d", detail.ReviewNumber)
 	}
-	if detail.RunbookVersion == nil || *detail.RunbookVersion != 4 {
-		t.Errorf("runbook_version = %v", detail.RunbookVersion)
+	if detail.ReviewVersion == nil || *detail.ReviewVersion != 4 {
+		t.Errorf("runbook_version = %v", detail.ReviewVersion)
 	}
-	if detail.RunbookState == nil {
-		t.Fatalf("runbook_state not decoded: %+v", detail.RunbookState)
+	if detail.Branches == nil {
+		t.Fatalf("runbook_state not decoded: %+v", detail.Branches)
 	}
-	if detail.RunbookState.WorkingBranch == nil || *detail.RunbookState.WorkingBranch != "feature" {
-		t.Errorf("working_branch = %v", detail.RunbookState.WorkingBranch)
+	if detail.Branches.WorkingBranch == nil || *detail.Branches.WorkingBranch != "feature" {
+		t.Errorf("working_branch = %v", detail.Branches.WorkingBranch)
 	}
 	if len(detail.AcceptanceCriteria) != 1 || detail.AcceptanceCriteria[0].RawText != "does the thing" {
 		t.Errorf("acceptance_criteria = %+v", detail.AcceptanceCriteria)
@@ -82,7 +106,7 @@ func TestGetRunbookDetail(t *testing.T) {
 	}
 }
 
-func TestGetRunbookDetailNoFields(t *testing.T) {
+func TestGetSessionDetailNoFields(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.RawQuery != "" {
 			t.Errorf("expected no query string, got %q", r.URL.RawQuery)
@@ -91,23 +115,23 @@ func TestGetRunbookDetailNoFields(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	detail, err := newTestClient(srv).GetRunbookDetail(context.Background(), 7, nil)
+	detail, err := newTestClient(srv).GetSessionDetail(context.Background(), 7, nil)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if detail.RunbookNumber != 7 || detail.RunbookVersion != nil {
+	if detail.ReviewNumber != 7 || detail.ReviewVersion != nil {
 		t.Errorf("detail = %+v", detail)
 	}
 }
 
-func TestGetRunbookDetailVerificationAbsent(t *testing.T) {
+func TestGetSessionDetailVerificationAbsent(t *testing.T) {
 	const body = `{"runbook_number": 5, "url": "u", "runbook_version": 1}`
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte(body))
 	}))
 	defer srv.Close()
 
-	detail, err := newTestClient(srv).GetRunbookDetail(context.Background(), 5, nil)
+	detail, err := newTestClient(srv).GetSessionDetail(context.Background(), 5, nil)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -116,7 +140,7 @@ func TestGetRunbookDetailVerificationAbsent(t *testing.T) {
 	}
 }
 
-func TestGetRunbookDetailVerificationPresence(t *testing.T) {
+func TestGetSessionDetailVerificationPresence(t *testing.T) {
 	// An explicit null must register as present (no runs yet), unlike an
 	// absent key.
 	const body = `{"runbook_number": 5, "url": "u", "runbook_version": 1,
@@ -126,7 +150,7 @@ func TestGetRunbookDetailVerificationPresence(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	detail, err := newTestClient(srv).GetRunbookDetail(context.Background(), 5, nil)
+	detail, err := newTestClient(srv).GetSessionDetail(context.Background(), 5, nil)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}

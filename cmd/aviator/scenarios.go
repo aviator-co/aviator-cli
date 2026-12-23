@@ -27,7 +27,7 @@ var scenariosCmd = &cobra.Command{
 		"How each criterion was checked: " + docsResults + "#code-scan-and-runtime-verdicts",
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		runbookNumber, err := parseRunbookID(args[0])
+		reviewNumber, err := parseReviewID(args[0])
 		if err != nil {
 			return err
 		}
@@ -37,7 +37,7 @@ var scenariosCmd = &cobra.Command{
 		}
 		runID := scenariosFlags.Run
 		if runID == 0 {
-			detail, err := client.GetRunbookDetail(cmd.Context(), runbookNumber, []string{"acceptance_criteria"})
+			detail, err := client.GetSessionDetail(cmd.Context(), reviewNumber, []string{"acceptance_criteria"})
 			if err != nil {
 				return err
 			}
@@ -45,7 +45,7 @@ var scenariosCmd = &cobra.Command{
 				runID = detail.WaitingSubmission.RunID
 			}
 		}
-		scenarios, err := client.GetVerifyScenarios(cmd.Context(), runbookNumber, runID)
+		scenarios, err := client.GetVerifyScenarios(cmd.Context(), reviewNumber, runID)
 		if err != nil {
 			return err
 		}
@@ -70,7 +70,7 @@ func formatScenarios(s *api.VerifyScenarios) string {
 	if commit := deref(s.CommitSHA); commit != "" {
 		sha = " at " + shortSHA(commit)
 	}
-	fmt.Fprintf(&b, "%s run %d: %s%s\n", formatRunbookID(s.RunbookNumber), s.RunID, s.RunStatus, sha)
+	fmt.Fprintf(&b, "%s run %d: %s%s\n", formatReviewID(s.ReviewNumber), s.RunID, s.RunStatus, sha)
 	if len(s.ScenarioRuns) == 0 {
 		b.WriteString("  No scenario runs\n")
 	}
@@ -163,7 +163,7 @@ type evidenceJSON struct {
 
 func newScenariosJSON(s *api.VerifyScenarios) scenariosJSON {
 	out := scenariosJSON{
-		ID:        formatRunbookID(s.RunbookNumber),
+		ID:        formatReviewID(s.ReviewNumber),
 		RunID:     s.RunID,
 		RunStatus: s.RunStatus,
 		CommitSHA: s.CommitSHA,

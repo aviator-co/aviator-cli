@@ -221,8 +221,8 @@ func newDecisionCommentJSON(c *api.DecisionComment) decisionCommentJSON {
 	}
 }
 
-func newDecisionListJSON(runbookNumber int, decisions []api.Decision) decisionListJSON {
-	out := decisionListJSON{ID: formatRunbookID(runbookNumber), Decisions: make([]decisionJSON, 0, len(decisions))}
+func newDecisionListJSON(reviewNumber int, decisions []api.Decision) decisionListJSON {
+	out := decisionListJSON{ID: formatReviewID(reviewNumber), Decisions: make([]decisionJSON, 0, len(decisions))}
 	for i := range decisions {
 		out.Decisions = append(out.Decisions, newDecisionJSON(&decisions[i]))
 	}

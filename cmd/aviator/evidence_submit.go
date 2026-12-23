@@ -52,7 +52,7 @@ var evidenceSubmitCmd = &cobra.Command{
 		"Manifest reference: " + docsEvidenceSubmit,
 	Args: cobra.ExactArgs(2),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		runbookNumber, err := parseRunbookID(args[0])
+		reviewNumber, err := parseReviewID(args[0])
 		if err != nil {
 			return err
 		}
@@ -66,7 +66,7 @@ var evidenceSubmitCmd = &cobra.Command{
 			return err
 		}
 		ctx := cmd.Context()
-		submission, err := client.SubmitEvidenceManifest(ctx, runbookNumber, loaded.manifest)
+		submission, err := client.SubmitEvidenceManifest(ctx, reviewNumber, loaded.manifest)
 		if err != nil {
 			return err
 		}
@@ -99,7 +99,7 @@ var evidenceSubmitCmd = &cobra.Command{
 		}
 		var completion *api.CompleteUploadsResponse
 		if len(ids) > 0 {
-			completion, err = client.CompleteEvidenceUploads(ctx, runbookNumber, ids)
+			completion, err = client.CompleteEvidenceUploads(ctx, reviewNumber, ids)
 			if err != nil {
 				return err
 			}
@@ -117,7 +117,7 @@ var evidenceSubmitCmd = &cobra.Command{
 			}
 		}
 
-		id := formatRunbookID(submission.RunbookNumber)
+		id := formatReviewID(submission.ReviewNumber)
 		counts := map[string]int{}
 		for _, file := range files {
 			counts[file.Status]++
