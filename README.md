@@ -63,9 +63,6 @@ every 4 hours per release.
 `aviator upgrade` re-runs the install script for an install-script install and
 names the right command for any other.
 
-To follow nightlies instead, set `AVIATOR_RELEASE_CHANNEL=nightly` for the
-install script; `aviator upgrade` then stays on nightlies.
-
 ## Authentication
 
 Sign in through your browser:
