@@ -292,7 +292,7 @@ The CLI targets endpoints in the `mergeit` backend:
 
 - `/api/v1/verify/<n>/specbits` — for `aviator specbits`. `PUT` takes
   `{summary?, head_sha?, author: {role, model?, harness?, skills?},
-  specbits: [{category, title, diagram?, body?, references?:
+  specbits: [{key?, category, title, diagram?, body?, references?:
   [{type: "file", target}], pr_numbers?}]}` and replaces the session's
   whole set (1 to 30 specbits, each with a diagram, a body, or both);
   earlier sets stay with the runs that started with them. It needs a user
@@ -302,11 +302,17 @@ The CLI targets endpoints in the `mergeit` backend:
   `author`, `created_at`, and an integer `id` on every specbit, null on
   `GET` before the first submit. `summary` is optional (null when absent,
   at most 500 characters). In `--json`, a null `summary`, `head_sha`,
-  `diagram`, `body`, or `pr_numbers` is left out. `aviator specbits
+  `key`, `diagram`, `body`, or `pr_numbers` is left out. `key` is the
+  submitter's name for a specbit, which its comment threads follow from one
+  set to the next; without one the server matches category and title. `aviator specbits
   submit` sends its file as the body (minus a leading UTF-8 BOM) and the
   server's strict models validate it, so an `id` in it is rejected. The
   server takes the list under `specbits` or the older `artifacts`. A file
   that isn't a JSON object, or has both keys, is refused locally.
+
+  Temporary, until self-managed backends all take `key`: when every issue in
+  a 400 is an unknown `key` field, `internal/api/verify_specbits_keys.go`
+  submits once more without the keys, and the command says so on stderr.
 
   Temporary, until self-managed backends all have `/specbits`: when it
   answers a bare 404/405 (no JSON `error` code, `api.IsMissingRoute`),

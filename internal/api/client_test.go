@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -216,7 +217,7 @@ func TestStatusErrorIsTyped(t *testing.T) {
 		Status: http.StatusNotFound, Code: "not-found", Message: "Baseline invariant not found.",
 		Method: http.MethodGet, Path: "/api/v1/invariants/42/reviews",
 	}
-	if *ae != *want {
+	if !reflect.DeepEqual(ae, want) {
 		t.Errorf("error = %+v, want %+v", ae, want)
 	}
 	if got := err.Error(); got != "aviator API error (404): Baseline invariant not found." {

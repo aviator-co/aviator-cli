@@ -51,6 +51,9 @@ func formatSpecbitDetail(set *api.SpecbitSet, a *api.Specbit) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s %s\n", colors.Bold(fmt.Sprintf("#%d", a.ID)), colors.Bold(a.Title))
 	parts := []string{a.Category}
+	if key := deref(a.Key); key != "" {
+		parts = append(parts, "key "+key)
+	}
 	if len(a.PRNumbers) > 0 {
 		prs := make([]string, 0, len(a.PRNumbers))
 		for _, n := range a.PRNumbers {
@@ -89,6 +92,7 @@ type specbitReferenceJSON struct {
 
 type specbitJSON struct {
 	ID         int                    `json:"id"`
+	Key        *string                `json:"key,omitempty"`
 	Category   string                 `json:"category"`
 	Title      string                 `json:"title"`
 	Diagram    *string                `json:"diagram,omitempty"`
@@ -114,6 +118,7 @@ type specbitSetResponseJSON struct {
 func newSpecbitJSON(a *api.Specbit) specbitJSON {
 	out := specbitJSON{
 		ID:         a.ID,
+		Key:        a.Key,
 		Category:   a.Category,
 		Title:      a.Title,
 		Diagram:    a.Diagram,

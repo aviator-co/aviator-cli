@@ -1,9 +1,13 @@
 package api
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
+
+	"emperror.dev/errors"
 )
 
 // SpecbitReference points a specbit at code. Type is file; Target is a path,
@@ -14,9 +18,12 @@ type SpecbitReference struct {
 }
 
 // Specbit describes one part of how a change is built: a Mermaid diagram, a
-// markdown body, or both, with the files it's about.
+// markdown body, or both, with the files it's about. Key is the submitter's
+// name for it, which carries its identity from one submission to the next; nil
+// when it has none or the backend predates keys.
 type Specbit struct {
 	ID         int                `json:"id"`
+	Key        *string            `json:"key"`
 	Category   string             `json:"category"`
 	Title      string             `json:"title"`
 	Diagram    *string            `json:"diagram"`
@@ -40,12 +47,33 @@ type SpecbitSet struct {
 // before anything was submitted.
 type SpecbitSetResponse struct {
 	SpecbitSet *SpecbitSet `json:"specbit_set"`
+	// KeysDropped is set when the backend predates specbit keys, so the set
+	// was submitted without them.
+	KeysDropped bool `json:"-"`
 }
 
 // SubmitSpecbits sends body, a whole specbit set, to PUT
 // /api/v1/verify/<n>/specbits as is. The server's strict models validate it,
-// and a Go round trip would drop the unknown keys they reject.
+// and a Go round trip would drop the unknown fields they reject. When all a
+// backend rejects is the specbits' keys, it is asked once more without them.
 func (c *Client) SubmitSpecbits(ctx context.Context, runbookNumber int, body []byte) (*SpecbitSetResponse, error) {
+	resp, err := c.submitSpecbits(ctx, runbookNumber, body)
+	if !isUnknownSpecbitKey(err) {
+		return resp, err
+	}
+	body, err = dropSpecbitKeys(body)
+	if err != nil {
+		return nil, err
+	}
+	resp, err = c.submitSpecbits(ctx, runbookNumber, body)
+	if err != nil {
+		return nil, err
+	}
+	resp.KeysDropped = true
+	return resp, nil
+}
+
+func (c *Client) submitSpecbits(ctx context.Context, runbookNumber int, body []byte) (*SpecbitSetResponse, error) {
 	var out SpecbitSetResponse
 	err := c.doPayload(ctx, http.MethodPut, specbitsPath(runbookNumber), body, &out)
 	if IsMissingRoute(err) {
@@ -69,6 +97,18 @@ func (c *Client) GetSpecbits(ctx context.Context, runbookNumber int) (*SpecbitSe
 		return nil, err
 	}
 	return &out, nil
+}
+
+// encodeUnescaped encodes v without turning <, > and & into escapes, so text
+// in a resent file reads as it was written.
+func encodeUnescaped(v any) ([]byte, error) {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(v); err != nil {
+		return nil, errors.Wrap(err, "failed to encode the specbit set")
+	}
+	return buf.Bytes(), nil
 }
 
 func specbitsPath(runbookNumber int) string {
