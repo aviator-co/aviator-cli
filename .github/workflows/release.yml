@@ -27,10 +27,10 @@ jobs:
     permissions:
       contents: "write"
       id-token: "write"
+    outputs:
+      tag: ${{ steps.create_tag.outputs.release_tag || github.ref_name }}
     steps:
-      # Checkout has to come first: the notify-deploy steps below are a local
-      # action, so anything failing before this point reports nothing to Slack.
-      # fetch-depth 0 also brings tags, which goreleaser needs.
+      # fetch-depth 0 brings tags, which goreleaser needs.
       - name: checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -102,20 +102,31 @@ jobs:
           AZURE_SIGNING_ENDPOINT: ${{ vars.AZURE_SIGNING_ENDPOINT }}
           AZURE_SIGNING_ACCOUNT: ${{ vars.AZURE_SIGNING_ACCOUNT }}
           AZURE_SIGNING_PROFILE: ${{ vars.AZURE_SIGNING_PROFILE }}
+      - name: Upload the winget manifest for the smoke test
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: winget-manifest
+          path: dist/winget
 
-      - name: Notify release success
-        uses: $/.github/actions/notify-deploy
+  smoke:
+    needs: goreleaser
+    permissions:
+      contents: "read"
+    uses: $/.github/workflows/smoke.yml
+    with:
+      tag: ${{ needs.goreleaser.outputs.tag }}
+
+  notify:
+    needs: [goreleaser, smoke]
+    # This includes cancellation.
+    if: always()
+    runs-on: ubuntu-latest
+    environment: release
+    permissions: {}
+    steps:
+      - uses: $/.github/actions/notify-deploy
         with:
           webhook_url: ${{ secrets.SLACK_WEBHOOK_PROD_DEPLOY_UPDATES }}
-          state: success
+          state: ${{ needs.smoke.result == 'success' && 'success' || 'failure' }}
           subject: "aviator CLI release"
-          version: ${{ steps.create_tag.outputs.release_tag || github.ref_name }}
-      - name: Notify release failure
-        # This includes cancellation.
-        if: ${{ !success() }}
-        uses: $/.github/actions/notify-deploy
-        with:
-          webhook_url: ${{ secrets.SLACK_WEBHOOK_PROD_DEPLOY_UPDATES }}
-          state: failure
-          subject: "aviator CLI release"
-          version: ${{ steps.create_tag.outputs.release_tag || github.ref_name }}
+          version: ${{ needs.goreleaser.outputs.tag }}

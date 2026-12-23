@@ -134,6 +134,11 @@ Equivalent raw commands: `go build ./...`, `go test --vet=all ./...`,
   formula to `aviator-co/homebrew-tap`.
 - `.github/workflows/nightly-release.yml` — prerelease builds tagged
   `v<version>-nightly`, publishing the `aviator-nightly` formula only.
+- `.github/workflows/smoke.yml` — called by both release workflows with the tag
+  they just published. Installs it every documented way (scripts on Linux, macOS
+  and Windows, Homebrew, deb/rpm, the winget manifest from local files), runs
+  `aviator upgrade` from the previous release, and expects exactly that version.
+  The run and its Slack success message wait for it.
 - Stable releases publish the deb/rpm packages (package `aviator-cli`) to
   fury.io via the `FURY_PUSH_TOKEN` secret, and open a winget-pkgs PR from the
   `aviator-co/winget-pkgs` fork via `WINGET_GITHUB_TOKEN`; nightlies skip both.
