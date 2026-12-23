@@ -148,7 +148,7 @@ func signInIfNeeded(ctx context.Context, terminal bool, login func(context.Conte
 	case !terminal:
 		return true
 	}
-	fmt.Println("\nNew to Aviator? Sign up in the browser, then run `aviator init` again.")
+	fmt.Println("\nNo Aviator account yet? Sign up in the browser, then run `aviator init` again.")
 	if err := login(ctx); err != nil {
 		fmt.Printf("%s sign-in failed: %v\n", colors.Warning("!"), err)
 		return true
