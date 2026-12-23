@@ -79,6 +79,7 @@ func runInit(cmd *cobra.Command, _ []string) error {
 	} else {
 		printScopeNote(scope, written, agents)
 	}
+	printOnboardNote()
 	printPluginNote()
 	printAuthNote()
 	return nil
@@ -103,7 +104,7 @@ func installAgents(agents []adapter.Adapter, scope adapter.Scope, root string) (
 		}
 		fmt.Printf("%s %s hook — %s%s\n",
 			colors.Success("✓"), a.DisplayName(), displayPath(root, path), changeNote(change))
-		if note := a.SetupNote(); note != "" {
+		if note := a.SetupNote(scope); note != "" {
 			fmt.Printf("  %s %s\n", colors.Faint("·"), note)
 		}
 	}
@@ -277,16 +278,21 @@ func printTeammateNote(agents []adapter.Adapter) {
 	fmt.Printf("\n%s Teammates each need the aviator CLI and a sign-in of their own — "+
 		"without\n", colors.Faint("·"))
 	fmt.Printf("  the CLI on their PATH the hook does nothing at all:\n")
-	fmt.Printf("    brew trust aviator-co/tap  # Homebrew 6+\n")
-	fmt.Printf("    brew install aviator-co/tap/aviator\n")
+	fmt.Printf("    install it: %s\n", docsSetup)
 	fmt.Printf("    aviator login\n")
 	for _, a := range agents {
-		if note := a.SetupNote(); note != "" {
+		if note := a.SetupNote(adapter.ScopeTeam); note != "" {
 			fmt.Printf("\n%s Everyone using %s, not just you:\n",
 				colors.Faint("·"), a.DisplayName())
 			fmt.Printf("    %s\n", note)
 		}
 	}
+}
+
+func printOnboardNote() {
+	fmt.Printf("\n%s New to Verify? In your agent, ask it to run `aviator onboard author`, and it\n",
+		colors.Faint("·"))
+	fmt.Println("  walks you through your first review.")
 }
 
 func printPluginNote() {

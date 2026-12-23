@@ -4,9 +4,9 @@ Guidance for Claude Code when working in this repository.
 
 ## Overview
 
-`aviator` is Aviator's command-line tool for submitting verifications and
-creating runbooks against the Aviator **REST API**. It is a Go (Cobra) CLI that
-deliberately mirrors the structure and conventions of the `av` CLI
+`aviator` is Aviator's command-line tool for submitting verifications against
+the Aviator **REST API**. It is a Go (Cobra) CLI that deliberately mirrors the
+structure and conventions of the `av` CLI
 (`github.com/aviator-co/av`) — but talks REST, not GraphQL.
 
 Module: `github.com/aviator-co/aviator-cli` · Go 1.26.
@@ -20,10 +20,9 @@ cmd/aviator/        # CLI entry point + commands (one file per command)
   logout.go         # `aviator logout`  -> drop the stored session
   verify.go         # `aviator verify`  -> POST /api/v1/verify
   verify_stack.go   # `aviator verify <add|ready|remove>` (hidden, stacked Verify)
-  runbook.go        # `aviator runbook` -> POST /api/v1/runbook
-  show.go           # `aviator show`    -> runbook detail + its verification runs
+  show.go           # `aviator show`    -> session detail + its verification runs
   sessions.go       # `aviator sessions`-> list/lookup sessions by branch or PR
-  results.go        # `aviator results` -> runbook step results
+  results.go        # `aviator results` -> per-criterion results
   edit.go           # `aviator edit`    -> PATCH intent / acceptance criteria
   dismiss.go        # `aviator dismiss` -> delete or waive task criteria, waive invariants
   cancel.go         # `aviator cancel`  -> POST /api/v1/verify/<n>/cancel
@@ -43,7 +42,10 @@ cmd/aviator/        # CLI entry point + commands (one file per command)
   specbits.go       # `aviator specbits <list|show|submit>` (alias: specbit)
   specbits_format.go   # text rendering + `--json` structs for the specbits commands
   specbits_guidance.go # `aviator specbits guidance` -> local, no network: guidance files for the branch's changes
+  attention.go      # `aviator attention` -> GET/POST /api/v1/inbox/attention
+  attention_list.go # `aviator attention list` -> GET /api/v1/inbox
   version.go        # `aviator version`
+  upgrade.go        # `aviator upgrade` -> re-run the install script, or name the upgrade command
   helpers.go        # parseRepo(s), parseID, readSpecFile, readPayloadFile, collectCriteria, collectBody
 internal/
   config/           # viper config load + version
@@ -53,11 +55,12 @@ internal/
   specbits/         # specbit guidance files: frontmatter parsing and path matching
   auth/             # OAuth login, keychain token store, refreshing TokenSource
   skills/           # fetch + cache the Aviator plugin's skills from agent-plugins
+  update/           # new-release check and notices, install-method detection for upgrades
   utils/colors/     # terminal color helpers
+scripts/            # install.sh + install.ps1, attached to every release; sign-windows.sh, run by GoReleaser
 ```
 
-Commands are **flat**: `aviator verify` and `aviator runbook` are the actions
-themselves — there is no second verb (no `submit`/`create` subcommand). The one
+Commands are **flat**: `aviator verify` is the action itself — there is no second verb (no `submit`/`create` subcommand). The one
 resource group is `aviator invariants`, whose subcommands are the CRUD verbs
 over `/api/v1/invariants` plus read-only analytics views (`insights`, `show`,
 `reviews`, `waivers`, and `list --usage`). `aviator evidence submit` sits under
@@ -65,6 +68,8 @@ over `/api/v1/invariants` plus read-only analytics views (`insights`, `show`,
 `aviator verify add|ready|draft|remove` are subcommands too: the stacked Verify
 steps act on an existing review rather than submitting one, and stay hidden
 behind the Stacked Verify allowlist.
+`aviator attention list` sits under `aviator attention <r/N>` because both
+act on inbox attention: one PR's, or the whole inbox's.
 
 ## Commands
 
@@ -129,8 +134,15 @@ Equivalent raw commands: `go build ./...`, `go test --vet=all ./...`,
   formula to `aviator-co/homebrew-tap`.
 - `.github/workflows/nightly-release.yml` — prerelease builds tagged
   `v<version>-nightly`, publishing the `aviator-nightly` formula only.
-- Stable releases publish the deb/rpm packages to fury.io via the
-  `FURY_PUSH_TOKEN` secret; nightlies skip packaging entirely.
+- Stable releases publish the deb/rpm packages (package `aviator-cli`) to
+  fury.io via the `FURY_PUSH_TOKEN` secret, and open a winget-pkgs PR from the
+  `aviator-co/winget-pkgs` fork via `WINGET_GITHUB_TOKEN`; nightlies skip both.
+- macOS binaries are signed and notarized once the five `MACOS_*` secrets
+  (Developer ID certificate and App Store Connect API key) are set; without
+  them, as in nightlies, that step is off.
+- Windows binaries are signed with Azure Artifact Signing (jsign, from
+  `scripts/sign-windows.sh`) once the `AZURE_*` repo variables are set; like
+  notarization, it's off without them and in nightlies.
 - Both release workflows post start/success/failure to Slack through the local
   `.github/actions/notify-deploy` composite action, using the
   `SLACK_WEBHOOK_PROD_DEPLOY_UPDATES` repo variable. It mirrors mergeit's action
@@ -155,10 +167,6 @@ The CLI targets endpoints in the `mergeit` backend:
   blank flag. It isn't returned or editable, and never reaches the evaluator.
   `draft: true` (`--external-evidence`) creates the session as a draft that
   runs nothing until evidence is submitted; the response echoes `draft`.
-- `POST /api/v1/runbook` — `{repository, intent, oneshot, target_branch?,
-  spec_file?, acceptance_criteria?, ...}`. Creates a runbook from an intent
-  (`prompt` is a deprecated backend alias; the CLI sends `intent`); criteria
-  are optional.
 - `GET /api/v1/runbook/` —
   `?org=&repo=&working_branch=&pr_number=&all_users=&status=&page=&per_page=`.
   Lists sessions in a repo, newest first, for `aviator sessions`: the caller's,
@@ -270,8 +278,12 @@ The CLI targets endpoints in the `mergeit` backend:
   the account doesn't copy GitHub comments). `POST` takes `{threads: [...]}`
   and applies each item on its own, answering `{results: [{ok, thread} |
   {ok: false, error, message}]}` in request order; it needs a user
-  credential. `gh_` items take one reply and `resolved`, at most 10 per
-  request, and post to GitHub as the caller; `unconfirmed` means it may have
+  credential. `gh_` items take one reply, its author and `resolved`, and a
+  `line` anchor opens a thread on a PR's diff, with one comment and its
+  author; at most 10 GitHub items, replies and line comments together, per
+  request, and they post to GitHub as the caller. A batch's line comments on
+  the same PR with the same `commit_sha` and `base_sha` post as one GitHub
+  review and apply or fail together. `unconfirmed` means it may have
   posted and must not be retried. `aviator comments apply` sends its file
   unchanged, waits up to 5 minutes for the answer since the server runs the
   whole batch first (a gateway can cut it off sooner: 30s on Aviator cloud),
@@ -331,6 +343,40 @@ The CLI targets endpoints in the `mergeit` backend:
   directories are never walked. Matching lives in `internal/specbits`:
   `paths` follow .gitignore rules, as `paths` in verify.yml do, through
   go-git's `plumbing/format/gitignore`.
+
+- `GET /api/v1/inbox` — for `aviator attention list`. `?sections=&limit=`,
+  `sections` comma-separated from `needs-review`, `returned`, `approved`,
+  `approved-by-me`, `waiting`, `drafts`, `queued` (default the first three),
+  `limit` 1 to 50 per section (default 10). Needs a user credential whose
+  Aviator user has a linked GitHub account (400 `no-github-user`). Answers
+  `{sections: [{name, count, pull_requests}]}`, every section in inbox order
+  with its full count, one per pull request as on the Slack home tab;
+  `pull_requests` is null for a section not asked for, else rows
+  `{repository, number, title, url, author, session: {number, url} | null,
+  has_attention, reason, waiting_since}`, longest waiting first. The human
+  view asks only for `needs-review`; `--json` leaves the default and adds
+  `has_more`.
+
+- `/api/v1/inbox/attention` — for `aviator attention`. Both methods name
+  pull requests by `pull_requests: [{repository, number}]` (`--repo` with
+  one or more `--pr`) or by `session` (the runbook number), which stands for
+  every open PR linked to it (400 `no-pull-request` when there is none).
+  `GET` takes them as `?org=&repo=&pull_number=` (comma-separated) or
+  `?session=`, with any token. `POST` takes `{..., give?, give_roles?,
+  remove?, done?}`, needs a user credential, and checks every PR before
+  changing any (404 for an unknown repo or PR, 400 `pull-request-closed` for
+  a merged or closed one). `give` and `remove` are GitHub logins; each change
+  applies on every PR where that person is the author or a reviewer, and one
+  who is neither on any of them is 400 `not-a-participant`. `give_roles`
+  holds `author` (`--author`) and/or `reviewers` (`--reviewers`, those who
+  haven't approved, other than the caller and anyone removed; 400
+  `no-reviewers` when no PR has any). `done` (`--remove me`) drops the
+  caller's own attention and needs the caller's Aviator user to have a
+  linked GitHub account (400 `no-github-user`). Removals apply after gives.
+  There's no actor, as with the GraphQL mutation, so when no reviewer is left
+  with attention it goes to the author whoever the caller is. Both answer
+  `{pull_requests: [{repository, number, url, attention: [{github_login,
+  role, has_attention, reason}]}]}`, author first in each.
 
 `POST` and `PATCH /api/v1/verify`, dismissals, cancel, and the listing are gated on
 `role="user"`: an account-scoped API token resolves to no role and gets a 403,

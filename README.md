@@ -1,7 +1,6 @@
 # aviator-cli
 
-`aviator` is Aviator's CLI for submitting verifications and creating runbooks
-over the Aviator REST API.
+`aviator` is Aviator's CLI for submitting verifications over the Aviator REST API.
 
 ## Install
 
@@ -12,6 +11,38 @@ brew trust aviator-co/tap  # Homebrew 6+ only loads trusted third-party taps
 brew install aviator-co/tap/aviator
 ```
 
+With the install script, on macOS or Linux (installs into `~/.local/bin`):
+
+```bash
+curl -fsSL https://github.com/aviator-co/aviator-cli/releases/latest/download/install.sh | sh
+```
+
+On Windows, with PowerShell (installs into `~\.local\bin`):
+
+```powershell
+irm https://github.com/aviator-co/aviator-cli/releases/latest/download/install.ps1 | iex
+```
+
+Or with winget:
+
+```powershell
+winget install --id Aviator.AviatorCLI
+```
+
+On Debian or Ubuntu, add the apt repository and install `aviator-cli`:
+
+```bash
+echo "deb [trusted=yes] https://apt.fury.io/aviator/ /" | sudo tee /etc/apt/sources.list.d/fury.list
+sudo apt update && sudo apt install aviator-cli
+```
+
+On RPM-based systems, add the yum repository and install `aviator-cli`:
+
+```bash
+printf '[fury]\nname=Aviator\nbaseurl=https://yum.fury.io/aviator/\nenabled=1\ngpgcheck=0\n' | sudo tee /etc/yum.repos.d/fury.repo
+sudo yum install aviator-cli
+```
+
 With Go:
 
 ```bash
@@ -20,6 +51,17 @@ go install github.com/aviator-co/aviator-cli/cmd/aviator@latest
 
 Binaries for Linux, macOS, and Windows are also attached to every
 [release](https://github.com/aviator-co/aviator-cli/releases).
+
+### Upgrade
+
+`aviator` tells you when a newer release is out, along with the command that
+upgrades it the way it was installed. Outside a terminal, where an AI agent is
+usually running it, the notice shows at most once a day per release, and the
+`aviator init` hooks pass it to the agent at the start of a session, at most
+every 4 hours per release.
+
+`aviator upgrade` re-runs the install script for an install-script install and
+names the right command for any other.
 
 ## Authentication
 
@@ -68,12 +110,8 @@ Environment variables override the config file:
 
 ## Usage
 
-Two commands, two different jobs:
-
-- `aviator verify`: you wrote the code, Aviator verifies the PR against your
-  acceptance criteria.
-- `aviator runbook`: Aviator's agent writes the code from your spec and opens
-  its own PR.
+You write the code, and `aviator verify` has Aviator verify the PR against your
+acceptance criteria.
 
 ### Set up your agents
 
@@ -95,6 +133,13 @@ The skills the hooks name come from the Aviator plugin in
 [agent-plugins](https://github.com/aviator-co/agent-plugins). Until an agent
 has it installed, the hooks point the agent at `aviator skill <name>`, which
 downloads the current skills and prints where the named one is.
+
+New to Verify? Ask your agent to run one of these, and it walks you through it:
+
+```bash
+aviator onboard author     # your first review, from picking a task to a reviewer
+aviator onboard reviewer   # your first review of someone else's PR
+```
 
 ### Submit for verification
 
@@ -136,25 +181,6 @@ branch already has one.
 
 Pass `--json` to print the submission as a single JSON object
 (`id`, `url`, `working_branch`, `target_branch`, `criteria_count`) instead of the human summary.
-
-### Create a runbook
-
-Aviator's agent implements the spec and opens its own PR. For code you wrote
-yourself, use `aviator verify` instead.
-
-```bash
-aviator runbook \
-  --repo acme/web \
-  --intent "Migrate the settings page to the new design system" \
-  --spec ./spec.md \
-  --criteria "Settings page renders with the new components" \
-  --target-branch main
-```
-
-`--intent` is required; `--title`, `--spec`, `--criteria`/`--criteria-file`,
-`--target-branch`, and `--author-email` are optional. `--oneshot` is on by
-default. `--json` prints `id`, `url`, `status`, and `criteria_count` as a
-single JSON object.
 
 ### Find a session
 
@@ -233,7 +259,7 @@ aviator comments apply r/123 --file batch.json    # open, reply to, edit and res
 ```
 
 `aviator comments apply --help` has the batch format. Replying to or resolving
-a GitHub thread does it on the PR as you.
+a GitHub thread, or commenting on a line of the diff, does it on the PR as you.
 
 ### Submit evidence from your own run
 

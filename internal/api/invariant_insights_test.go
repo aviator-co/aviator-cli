@@ -13,7 +13,7 @@ const invariantSummaryJSON = `{"id":42,"title":"HTTP handlers authenticate","cat
 
 const invariantReviewJSON = `{"runbook_number":1288,"url":"https://app.aviator.co/r/1288",` +
 	`"repositories":[{"org":"acme","name":"web"}],` +
-	`"pull_requests":[{"number":4821,"url":"https://github.com/acme/web/pull/4821","step_numbers":["1","2"]}]}`
+	`"pull_requests":[{"number":4821,"url":"https://github.com/acme/web/pull/4821"}]}`
 
 // usageJSON renders the usage object every detail, version and repo row
 // carries; rates are JSON literals so null can be passed.
@@ -255,7 +255,7 @@ func TestListAccountWaivers(t *testing.T) {
 		t.Errorf("waived_by = %+v", w.WaivedBy)
 	}
 	if pr := w.Review.PullRequests[0]; w.Review.RunbookNumber != 1288 || w.Review.Repositories[0].Name != "web" ||
-		pr.Number != 4821 || pr.URL == "" || len(pr.StepNumbers) != 2 {
+		pr.Number != 4821 || pr.URL == "" {
 		t.Errorf("review = %+v", w.Review)
 	}
 	if inv := w.Invariant; inv.ID != 42 || inv.Title != "HTTP handlers authenticate" {

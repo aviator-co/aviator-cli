@@ -22,7 +22,7 @@ var showFlags struct {
 var showCmd = &cobra.Command{
 	Use:     "show <id>",
 	Aliases: []string{"get"},
-	Short:   "Show a review or runbook session (e.g. aviator show r/123)",
+	Short:   "Show a review session (e.g. aviator show r/123)",
 	Args:    cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		runbookNumber, err := parseRunbookID(args[0])
@@ -101,15 +101,6 @@ func formatRunbookDetail(d *api.RunbookDetail, runs []api.VerificationRun, moreR
 	if s := d.RunbookState; s != nil {
 		fmt.Fprintf(&b, "  Branch: %s -> %s\n",
 			branchOr(s.WorkingBranch), branchOr(s.TargetBranch))
-		if len(s.Steps) > 0 {
-			done := 0
-			for _, step := range s.Steps {
-				if step.Status == "completed" {
-					done++
-				}
-			}
-			fmt.Fprintf(&b, "  Steps: %d/%d completed\n", done, len(s.Steps))
-		}
 	}
 
 	if name := deref(d.PreviewConfigName); name != "" {

@@ -3,6 +3,7 @@ package adapter
 import (
 	"bytes"
 	"encoding/json"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -31,7 +32,7 @@ func cursorEntries(t *testing.T, path, event string) []map[string]any {
 
 func TestCursorInstallWritesVersionAndEveryEvent(t *testing.T) {
 	path := cursorHooksPath(t)
-	change, err := installCursorHook(path)
+	change, err := cursorLayout.install(path)
 	if err != nil || change != ChangeAdded {
 		t.Fatalf("install = %v, %v; want added", change, err)
 	}
@@ -51,7 +52,7 @@ func TestCursorInstallWritesVersionAndEveryEvent(t *testing.T) {
 		}
 	}
 
-	change, err = installCursorHook(path)
+	change, err = cursorLayout.install(path)
 	if err != nil || change != ChangeNone {
 		t.Fatalf("second install = %v, %v; want no change", change, err)
 	}
@@ -73,13 +74,13 @@ func TestCursorInstallThenUninstallRestoresTheFile(t *testing.T) {
 	if err := os.WriteFile(path, []byte(original), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if change, err := installCursorHook(path); err != nil || change != ChangeAdded {
+	if change, err := cursorLayout.install(path); err != nil || change != ChangeAdded {
 		t.Fatalf("install = %v, %v; want added", change, err)
 	}
 	if got := cursorEntries(t, path, "preToolUse"); len(got) != 2 || got[0]["command"] != "./guard.sh" {
 		t.Fatalf("preToolUse = %v, want the user's guard first, then ours", got)
 	}
-	if change, err := uninstallCursorHook(path); err != nil || change != ChangeRemoved {
+	if change, err := cursorLayout.uninstall(path); err != nil || change != ChangeRemoved {
 		t.Fatalf("uninstall = %v, %v; want removed", change, err)
 	}
 	data, err := os.ReadFile(path)
@@ -93,10 +94,10 @@ func TestCursorInstallThenUninstallRestoresTheFile(t *testing.T) {
 
 func TestCursorUninstallRemovesAFileItCreated(t *testing.T) {
 	path := cursorHooksPath(t)
-	if _, err := installCursorHook(path); err != nil {
+	if _, err := cursorLayout.install(path); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := uninstallCursorHook(path); err != nil {
+	if _, err := cursorLayout.uninstall(path); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
@@ -113,11 +114,11 @@ func TestCursorInstallReplacesAWrongMatcher(t *testing.T) {
 	if err := os.WriteFile(path, []byte(stale), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if change, err := installCursorHook(path); err != nil || change != ChangeUpdated {
+	if change, err := cursorLayout.install(path); err != nil || change != ChangeUpdated {
 		t.Fatalf("install = %v, %v; want updated", change, err)
 	}
 	entries := cursorEntries(t, path, "preToolUse")
-	if len(entries) != 1 || entries[0]["matcher"] != desiredCursorEntry(cursorEvents[2]).Matcher {
+	if len(entries) != 1 || entries[0]["matcher"] != cursorEvents[2].matcher {
 		t.Errorf("preToolUse = %v, want one entry with our matcher", entries)
 	}
 }
@@ -222,7 +223,7 @@ func TestCursorInstallEditsAnOutdatedEntryInPlace(t *testing.T) {
 	if err := os.WriteFile(path, []byte(old), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if change, err := installCursorHook(path); err != nil || change != ChangeUpdated {
+	if change, err := cursorLayout.install(path); err != nil || change != ChangeUpdated {
 		t.Fatalf("install = %v, %v; want updated", change, err)
 	}
 	entries := cursorEntries(t, path, "preToolUse")
@@ -230,8 +231,8 @@ func TestCursorInstallEditsAnOutdatedEntryInPlace(t *testing.T) {
 		t.Fatalf("preToolUse has %d entries, want 3", len(entries))
 	}
 	ours := entries[1]
-	want := desiredCursorEntry(cursorEvents[2])
-	if ours["command"] != want.Command || ours["matcher"] != want.Matcher {
+	want := cursorEvents[2]
+	if ours["command"] != cursorCallback(want.subcommand) || ours["matcher"] != want.matcher {
 		t.Errorf("middle entry = %v, want our current command and matcher", ours)
 	}
 	if ours["timeout"] != float64(5) {
@@ -254,7 +255,7 @@ func TestClaudeHooksDeferToCursorsOwn(t *testing.T) {
 	claude := Find("claude")
 	sessionStart := func() string {
 		var out bytes.Buffer
-		if err := claude.EmitSessionStart(&out, true); err != nil {
+		if err := claude.EmitSessionStart(&out, true, noNotice); err != nil {
 			t.Fatal(err)
 		}
 		return out.String()
@@ -273,11 +274,18 @@ func TestClaudeHooksDeferToCursorsOwn(t *testing.T) {
 		t.Fatal("Claude hooks in Cursor went quiet without Cursor's own hooks installed")
 	}
 
-	if _, err := installCursorHook(filepath.Join(project, ".cursor", "hooks.json")); err != nil {
+	if _, err := cursorLayout.install(filepath.Join(project, ".cursor", "hooks.json")); err != nil {
 		t.Fatal(err)
 	}
 	if got := sessionStart(); got != "" {
 		t.Errorf("session start in Cursor with its own hooks = %q, want nothing", got)
+	}
+	usedNotice := func() string {
+		t.Error("deferring session start used up the update notice Cursor's own hook needs")
+		return ""
+	}
+	if err := claude.EmitSessionStart(io.Discard, true, usedNotice); err != nil {
+		t.Fatal(err)
 	}
 	if got := commit(); got != "" {
 		t.Errorf("commit in Cursor with its own hooks = %q, want nothing", got)

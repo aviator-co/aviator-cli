@@ -20,9 +20,27 @@ builds:
       - arm64
     ldflags:
       - "-X 'github.com/aviator-co/aviator-cli/internal/config.Version=v{{ .Version }}'"
+    hooks:
+      post:
+        - cmd: ./scripts/sign-windows.sh "{{ .Path }}"
+
+# Signs and notarizes the macOS binaries once the MACOS_* secrets exist; off without them, as in nightlies.
+notarize:
+  macos:
+    - enabled: '{{ ne (index .Env "MACOS_SIGN_P12") "" }}'
+      sign:
+        certificate: '{{ index .Env "MACOS_SIGN_P12" }}'
+        password: '{{ index .Env "MACOS_SIGN_PASSWORD" }}'
+      notarize:
+        issuer_id: '{{ index .Env "MACOS_NOTARY_ISSUER_ID" }}'
+        key_id: '{{ index .Env "MACOS_NOTARY_KEY_ID" }}'
+        key: '{{ index .Env "MACOS_NOTARY_KEY" }}'
 
 # Create a GitHub release on the aviator-cli repo
-release: {}
+release:
+  extra_files:
+    - glob: ./scripts/install.sh
+    - glob: ./scripts/install.ps1
 
 archives:
   - name_template: >-
@@ -31,6 +49,9 @@ archives:
       {{- .Os }}_
       {{- if eq .Arch "amd64" }}x86_64
       {{- else }}{{ .Arch }}{{ end }}
+    format_overrides:
+      - goos: windows
+        formats: ["zip"]
     files:
       - "LICENSE"
       - "README.md"
@@ -87,6 +108,30 @@ brews:
     install: |
       bin.install "aviator"
       generate_completions_from_executable(bin/"aviator", "completion", shells: [:bash, :zsh, :fish])
+
+winget:
+  - name: aviator
+    publisher: "Aviator"
+    package_identifier: "Aviator.AviatorCLI"
+    package_name: "aviator"
+    short_description: "CLI tool to submit verifications and create runbooks on Aviator."
+    homepage: "https://aviator.co"
+    license: "MIT"
+    skip_upload: auto
+    commit_author:
+      name: "aviator-bot"
+      email: "105820887+aviator-bot@users.noreply.github.com"
+    repository:
+      owner: "aviator-co"
+      name: "winget-pkgs"
+      branch: "aviator-{{ .Version }}"
+      token: '{{ index .Env "WINGET_GITHUB_TOKEN" }}'
+      pull_request:
+        enabled: true
+        base:
+          owner: "microsoft"
+          name: "winget-pkgs"
+          branch: "master"
 
 publishers:
   - name: fury.io
