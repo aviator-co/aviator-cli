@@ -8,14 +8,14 @@ import (
 	"runtime"
 	"strings"
 
+	"emperror.dev/errors"
 	"github.com/aviator-co/aviator-cli/internal/config"
 	"golang.org/x/mod/semver"
 )
 
 const (
-	releaseDownloadURL = releasesURL + "/latest/download/"
-	wingetID           = "Aviator.AviatorCLI"
-	scriptMethod       = "the install script"
+	wingetID     = "Aviator.AviatorCLI"
+	scriptMethod = "the install script"
 )
 
 // method is how this binary was installed, and the command that upgrades it.
@@ -35,7 +35,7 @@ func detect() method {
 		return method{}
 	case brewFormula(exe) != "":
 		return method{name: "Homebrew", command: "brew update && brew upgrade aviator-co/tap/" + brewFormula(exe)}
-	case semver.Prerelease(config.Version) == "" && inLocalBin(exe):
+	case (semver.Prerelease(config.Version) == "" || isNightly()) && inLocalBin(exe):
 		return method{name: scriptMethod, command: "aviator upgrade"}
 	case strings.Contains(strings.ToLower(exe), `\winget\packages\`):
 		return method{name: "winget", command: "winget upgrade --id " + wingetID, lags: true}
@@ -62,19 +62,21 @@ func ScriptInstalled() bool {
 	return detect().name == scriptMethod
 }
 
-// InstallCommand is the one-liner that installs the latest release on goos.
-func InstallCommand(goos string) string {
-	if goos == "windows" {
-		return "irm " + releaseDownloadURL + "install.ps1 | iex"
+// RunInstallScript installs the latest release in this build's channel, with the terminal attached.
+func RunInstallScript(ctx context.Context, latest string) error {
+	channel, scriptURL := "stable", releasesURL+"/latest/download/install"
+	if isNightly() {
+		if latest == "" {
+			return errors.New("couldn't find the newest nightly on GitHub")
+		}
+		channel, scriptURL = "nightly", releasesURL+"/download/"+latest+"/install"
 	}
-	return "curl -fsSL " + releaseDownloadURL + "install.sh | sh"
-}
-
-// RunInstallScript downloads this platform's install script and runs it with the terminal attached.
-func RunInstallScript(ctx context.Context) error {
+	if err := os.Setenv("AVIATOR_RELEASE_CHANNEL", channel); err != nil {
+		return err
+	}
 	if runtime.GOOS == "windows" {
 		return run(ctx, "powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command",
-			InstallCommand("windows"))
+			"irm "+scriptURL+".ps1 | iex")
 	}
 	f, err := os.CreateTemp("", "aviator-install-*.sh")
 	if err != nil {
@@ -82,7 +84,7 @@ func RunInstallScript(ctx context.Context) error {
 	}
 	_ = f.Close()
 	defer os.Remove(f.Name())
-	return run(ctx, "sh", "-c", `curl -fsSL "$1" -o "$2" && sh "$2"`, "sh", releaseDownloadURL+"install.sh", f.Name())
+	return run(ctx, "sh", "-c", `curl -fsSL "$1" -o "$2" && sh "$2"`, "sh", scriptURL+".sh", f.Name())
 }
 
 func run(ctx context.Context, name string, args ...string) error {

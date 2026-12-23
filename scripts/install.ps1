@@ -1,5 +1,6 @@
 # Installs the latest aviator release into ~\.local\bin, puts it on PATH, and checks that new terminals
 # (including the ones coding agents start) find it. Run it again to upgrade.
+# $env:AVIATOR_RELEASE_CHANNEL = 'nightly' installs the newest nightly instead.
 
 function Install-Aviator {
 	$ErrorActionPreference = 'Stop'
@@ -14,14 +15,26 @@ function Install-Aviator {
 		default { throw "aviator: unsupported architecture $env:PROCESSOR_ARCHITECTURE" }
 	}
 
-	$latest = "$repo/releases/latest/download"
+	# Windows PowerShell started by a program run from PowerShell 7 looks up PowerShell 7's modules and can't load them.
+	Import-Module "$PSHOME\Modules\Microsoft.PowerShell.Utility", "$PSHOME\Modules\Microsoft.PowerShell.Archive"
+
+	$latest = switch ($env:AVIATOR_RELEASE_CHANNEL) {
+		{ $_ -in $null, '', 'stable' } { "$repo/releases/latest/download" }
+		'nightly' {
+			if ((Invoke-WebRequest -UseBasicParsing "$repo/releases.atom").Content -notmatch '/releases/tag/([^"]+-nightly)"') {
+				throw "aviator: couldn't find the newest nightly on GitHub"
+			}
+			"$repo/releases/download/$($Matches[1])"
+		}
+		default { throw 'aviator: AVIATOR_RELEASE_CHANNEL must be stable or nightly' }
+	}
 	$tmp = Join-Path ([IO.Path]::GetTempPath()) ([Guid]::NewGuid())
 	New-Item -ItemType Directory $tmp | Out-Null
 	try {
 		Invoke-WebRequest -UseBasicParsing "$latest/checksums.txt" -OutFile "$tmp\checksums.txt"
 		$expected, $archive = (Get-Content "$tmp\checksums.txt" | Where-Object { $_ -like "*_windows_$arch.zip" }) -split '\s+'
 		if (-not $archive) {
-			throw "aviator: the latest release has no Windows $arch build"
+			throw "aviator: the release has no Windows $arch build"
 		}
 		$tag = $archive -replace '^aviator-cli_(.+)_windows_.*$', 'v$1'
 		Invoke-WebRequest -UseBasicParsing "$latest/$archive" -OutFile "$tmp\$archive"
