@@ -96,21 +96,10 @@ func gatherOnboardFacts(ctx context.Context, role string) []string {
 		facts = append(facts, "Repository: "+repoName+", the repo PRs open against by `gh`'s reckoning.")
 	}
 
-	root, rootErr := git.RepoRoot(ctx)
-	var branch string
-	if role == "author" && rootErr == nil {
-		branch, _ = gitOutput(ctx, root, "branch", "--show-current")
-		status, _ := gitOutput(ctx, root, "status", "--porcelain")
-		switch {
-		case branch == "":
-			facts = append(facts, "Branch: none checked out (detached HEAD).")
-		case status == "":
-			facts = append(facts, "Branch: "+branch+", with no uncommitted changes.")
-		default:
-			facts = append(facts, fmt.Sprintf("Branch: %s, with %d uncommitted changes.",
-				branch, len(strings.Split(status, "\n"))))
+	if role == "author" {
+		if root, err := git.RepoRoot(ctx); err == nil {
+			facts = append(facts, previewFact(root))
 		}
-		facts = append(facts, previewFact(root))
 	}
 
 	if !api.HasCredentials() {
@@ -124,35 +113,21 @@ func gatherOnboardFacts(ctx context.Context, role string) []string {
 
 	switch role {
 	case "author":
-		if repoErr != nil || branch == "" {
+		if repoErr != nil {
 			return append(facts, "Aviator: credentials found for "+host+". Not checked against the server, "+
-				"since the repository or branch is unknown.")
+				"since the repository is unknown.")
 		}
 		repo, err := parseRepo(repoName)
 		if err != nil {
 			return append(facts, "Aviator: credentials found for "+host+".")
 		}
-		sessions, _, err := client.ListSessions(ctx, api.ListSessionsParams{
-			Repository: repo, WorkingBranch: branch, Limit: 1,
-		})
-		if err != nil {
-			return append(facts, "Aviator: signed in to "+host+", but looking up this branch's review failed ("+
-				err.Error()+"). If it says Verify isn't enabled, the repository isn't connected yet.")
-		}
-		facts = append(facts, "Aviator: signed in to "+host+".")
-		if len(sessions) == 0 {
-			return append(facts, "Review for "+branch+": none yet.")
-		}
-		s := sessions[0]
-		fact := fmt.Sprintf("Review for %s: %s (%s), status %s", branch, formatRunbookID(s.RunbookNumber), s.URL, s.Status)
-		if len(s.PullRequests) > 0 {
-			var prs []string
-			for _, pr := range s.PullRequests {
-				prs = append(prs, fmt.Sprintf("#%d", pr.Number))
+		if _, _, err := client.ListSessions(ctx, api.ListSessionsParams{Repository: repo, Limit: 1}); err != nil {
+			if strings.Contains(err.Error(), "Repository not found") {
+				return append(facts, "Aviator: signed in to "+host+", but "+repoName+" isn't connected to Aviator yet.")
 			}
-			fact += ", linked to PR " + strings.Join(prs, ", ")
+			return append(facts, "Aviator: signed in to "+host+", but checking "+repoName+" failed ("+err.Error()+").")
 		}
-		return append(facts, fact+".")
+		return append(facts, "Aviator: signed in to "+host+", and "+repoName+" is connected.")
 	default:
 		inbox, err := client.GetInbox(ctx, []string{"needs-review"}, 1)
 		if err != nil {
@@ -193,9 +168,4 @@ func ghOutput(ctx context.Context, args ...string) (string, error) {
 		return "", err
 	}
 	return strings.TrimSpace(string(out)), nil
-}
-
-func gitOutput(ctx context.Context, dir string, args ...string) (string, error) {
-	out, err := exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...).Output() //nolint:gosec // fixed git subcommands
-	return strings.TrimSpace(string(out)), err
 }

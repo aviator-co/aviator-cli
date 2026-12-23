@@ -226,14 +226,13 @@ func TestFindWalkthroughDownloadsACopyStoredWithoutWalkthroughsAgain(t *testing.
 		t.Fatal(err)
 	}
 	// What a CLI from before walkthroughs left behind.
-	stored, _ := filepath.Glob(filepath.Join(root, "*", onboardingDir))
-	for _, d := range stored {
-		if err := os.RemoveAll(d); err != nil {
+	stored, _ := filepath.Glob(filepath.Join(root, "*", etagFile))
+	for _, f := range stored {
+		if err := os.Rename(f, filepath.Join(filepath.Dir(f), ".etag")); err != nil {
 			t.Fatal(err)
 		}
 	}
 
-	// Same ETag, so only a download that ignores it finds the walkthrough.
 	downloads := serve(t, plugin, &up)
 	w, err := findWalkthrough(context.Background(), root, "author")
 	if err != nil {

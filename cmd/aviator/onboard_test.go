@@ -18,12 +18,12 @@ func TestOnboardNeedsARole(t *testing.T) {
 
 func TestPrintOnboardPutsTheFactsAndRequestBeforeTheWalkthrough(t *testing.T) {
 	var b strings.Builder
-	facts := []string{"Aviator: signed in to https://api.aviator.co.", "Review for feat: none yet."}
+	facts := []string{"Aviator: signed in to https://api.aviator.co.", "Preview docs: none in .aviator/verify/skills/."}
 	if err := printOnboard(&b, "author", facts, "start from #12", "# Your first Verify review\n"); err != nil {
 		t.Fatal(err)
 	}
 	got := b.String()
-	order := []string{"author onboarding walkthrough", "- Aviator: signed in", "- Review for feat", "The user's request: start from #12", "# Your first Verify review"}
+	order := []string{"author onboarding walkthrough", "- Aviator: signed in", "- Preview docs", "The user's request: start from #12", "# Your first Verify review"}
 	last := -1
 	for _, want := range order {
 		i := strings.Index(got, want)

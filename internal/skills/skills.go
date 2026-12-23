@@ -31,7 +31,9 @@ const (
 	onboardingPrefix = "onboarding/"
 	onboardingDir    = ".onboarding"
 	maxBytes         = 4 << 20
-	etagFile         = ".etag"
+	// Renamed from .etag when walkthroughs were added to what's stored, so a
+	// copy stored before then has none and is downloaded again once.
+	etagFile = ".etag-v2"
 	// keepFor is how long a superseded copy survives, so a session still
 	// reading one isn't cut off when another session fetches a newer one.
 	keepFor = 24 * time.Hour
@@ -87,7 +89,7 @@ func Name(arg string) string {
 }
 
 func find(ctx context.Context, root, name string) (Skill, error) {
-	dir, fetchErr, err := current(ctx, root, false)
+	dir, fetchErr, err := current(ctx, root)
 	if err != nil {
 		return Skill{}, err
 	}
@@ -107,19 +109,9 @@ func find(ctx context.Context, root, name string) (Skill, error) {
 
 func findWalkthrough(ctx context.Context, root, name string) (Walkthrough, error) {
 	rel := filepath.Join(onboardingDir, name+".md")
-	dir, fetchErr, err := current(ctx, root, false)
+	dir, fetchErr, err := current(ctx, root)
 	if err != nil {
 		return Walkthrough{}, err
-	}
-	// A copy stored before the CLI kept walkthroughs has no .onboarding
-	// directory, while its ETag still matches, so download it again whole.
-	// Every copy stored since has the directory, even when upstream has no
-	// walkthroughs, so this happens once.
-	if _, statErr := os.Stat(filepath.Join(dir, onboardingDir)); statErr != nil && fetchErr == nil {
-		dir, fetchErr, err = current(ctx, root, true)
-		if err != nil {
-			return Walkthrough{}, err
-		}
 	}
 	path := filepath.Join(dir, rel)
 	if _, err := os.Stat(path); err != nil {
@@ -133,12 +125,12 @@ func findWalkthrough(ctx context.Context, root, name string) (Walkthrough, error
 }
 
 // current returns the newest stored copy, downloading it again first when it
-// changed, or always when force is set. fetchErr is set when the download
+// changed. fetchErr is set when the download
 // failed and dir is an earlier copy.
-func current(ctx context.Context, root string, force bool) (dir string, fetchErr, err error) {
+func current(ctx context.Context, root string) (dir string, fetchErr, err error) {
 	latest := newest(root)
 	var etag string
-	if latest != "" && !force {
+	if latest != "" {
 		data, _ := os.ReadFile(filepath.Join(latest, etagFile))
 		etag = string(data)
 	}
@@ -272,7 +264,6 @@ func read(r io.Reader) (map[string][]byte, string, error) {
 func store(root, version, etag string, files map[string][]byte) (string, error) {
 	dir := filepath.Join(root, version)
 	if _, err := os.Stat(dir); err == nil {
-		_ = os.MkdirAll(filepath.Join(dir, onboardingDir), 0o755)
 		_ = os.WriteFile(filepath.Join(dir, etagFile), []byte(etag), 0o600)
 		touch(dir)
 		return dir, nil
@@ -282,10 +273,6 @@ func store(root, version, etag string, files map[string][]byte) (string, error) 
 	}
 	tmp, err := os.MkdirTemp(root, ".tmp-")
 	if err != nil {
-		return "", errors.WithStack(err)
-	}
-	if err := os.MkdirAll(filepath.Join(tmp, onboardingDir), 0o755); err != nil {
-		_ = os.RemoveAll(tmp)
 		return "", errors.WithStack(err)
 	}
 	for path, data := range files {
