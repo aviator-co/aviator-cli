@@ -1,7 +1,6 @@
 # aviator-cli
 
-`aviator` is Aviator's CLI for submitting verifications and creating runbooks
-over the Aviator REST API.
+`aviator` is Aviator's CLI for submitting verifications over the Aviator REST API.
 
 ## Install
 
@@ -111,18 +110,14 @@ Environment variables override the config file:
 
 ## Usage
 
-Two commands, two different jobs:
-
-- `aviator verify`: you wrote the code, Aviator verifies the PR against your
-  acceptance criteria.
-- `aviator runbook`: Aviator's agent writes the code from your spec and opens
-  its own PR.
+You write the code, and `aviator verify` has Aviator verify the PR against your
+acceptance criteria.
 
 ### Set up your agents
 
 Add hooks that have your coding agents capture a change's intent and
-acceptance criteria for Verify as you open a PR, and read a PR's decisions when
-you review it:
+acceptance criteria for Verify as you open a PR, and read a PR's Verify review
+when you review it:
 
 ```bash
 aviator init                 # in this repo, committed for your whole team
@@ -180,25 +175,6 @@ branch already has one.
 Pass `--json` to print the submission as a single JSON object
 (`id`, `url`, `working_branch`, `target_branch`, `criteria_count`) instead of the human summary.
 
-### Create a runbook
-
-Aviator's agent implements the spec and opens its own PR. For code you wrote
-yourself, use `aviator verify` instead.
-
-```bash
-aviator runbook \
-  --repo acme/web \
-  --intent "Migrate the settings page to the new design system" \
-  --spec ./spec.md \
-  --criteria "Settings page renders with the new components" \
-  --target-branch main
-```
-
-`--intent` is required; `--title`, `--spec`, `--criteria`/`--criteria-file`,
-`--target-branch`, and `--author-email` are optional. `--oneshot` is on by
-default. `--json` prints `id`, `url`, `status`, and `criteria_count` as a
-single JSON object.
-
 ### Find a session
 
 ```bash
@@ -213,10 +189,11 @@ ID    BRANCH          PRS
 r/42  feature/banner  #1201
 ```
 
-Run it before `aviator verify` to see whether a branch already has a session.
-Submitting the same branch again creates a second session instead of updating
-the first, and a PR opened from that branch then links to neither. For what a
-session contains, use `aviator show r/42`.
+Run it with `--all` before `aviator verify` to see whether a branch already has a
+session, a teammate's included.
+Submitting a branch is refused when you already have a session on it or its open
+PR is linked to one; update that session with `aviator edit`. For what a session
+contains, use `aviator show r/42`.
 
 `--status` (default `active`, or any status with `--pr`) chooses what to list, `--limit` (default 20, max
 100) sets the page size, and `--page` steps through the pages. `--json` prints
@@ -265,6 +242,17 @@ token (`aviator login` or a personal token). Anyone can settle, reopen, and
 comment, but only the user who raised a decision can change its type, title,
 summary, or anchor. There's no way to delete one. `--json` prints the result as
 a single JSON object.
+
+### Read and answer comments
+
+```bash
+aviator comments list r/123 --status open     # open threads, from Aviator and GitHub
+aviator comments show r/123 av_45             # one thread
+aviator comments apply r/123 --file batch.json    # open, reply to, edit and resolve threads
+```
+
+`aviator comments apply --help` has the batch format. Replying to or resolving
+a GitHub thread, or commenting on a line of the diff, does it on the PR as you.
 
 ### Submit evidence from your own run
 

@@ -21,7 +21,7 @@ var editFlags struct {
 
 var editCmd = &cobra.Command{
 	Use:   "edit <id>",
-	Short: "Update a review or runbook session's intent, title, acceptance criteria, or preview config (e.g. aviator edit r/123)",
+	Short: "Update a review session's intent, title, acceptance criteria, or preview config (e.g. aviator edit r/123)",
 	Long: "Update a session's intent or title, replace its acceptance criteria, or\n" +
 		"switch the preview config its runs use (--preview), in any combination.\n" +
 		"\n" +

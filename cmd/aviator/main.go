@@ -22,7 +22,7 @@ var rootFlags struct {
 
 var rootCmd = &cobra.Command{
 	Use:     "aviator",
-	Short:   "Aviator CLI — submit verifications and create runbooks",
+	Short:   "Aviator CLI — submit and manage verifications",
 	Version: config.Version,
 
 	// We handle error and usage printing ourselves.
@@ -52,7 +52,6 @@ func init() {
 		logoutCmd,
 		verifyCmd,
 		cancelCmd,
-		runbookCmd,
 		showCmd,
 		sessionsCmd,
 		resultsCmd,
@@ -61,6 +60,7 @@ func init() {
 		scenariosCmd,
 		evidenceCmd,
 		invariantsCmd,
+		attentionCmd,
 		hooksCmd,
 		initCmd,
 		skillCmd,

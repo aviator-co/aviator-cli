@@ -152,6 +152,9 @@ func TestSessionStartCarriesTheStandingInstruction(t *testing.T) {
 	if !strings.Contains(text, "/verify-submit") {
 		t.Errorf("instruction does not name the command: %q", text)
 	}
+	if !strings.Contains(text, "/aviator:verify-review") {
+		t.Errorf("instruction does not name the review skill: %q", text)
+	}
 	if !strings.Contains(text, "run /plugin install aviator") {
 		t.Errorf("instruction does not carry the agent's install hint: %q", text)
 	}
@@ -253,7 +256,7 @@ func TestIsReviewCommand(t *testing.T) {
 	}
 }
 
-func TestReviewCommandGetsTheDecisionsHint(t *testing.T) {
+func TestReviewCommandGetsTheReviewHint(t *testing.T) {
 	event, text := contextOf(t, emitPost(t, commitPayload("gh pr co 123")))
 	if event != "PostToolUse" {
 		t.Errorf("hookEventName = %q, want PostToolUse", event)
