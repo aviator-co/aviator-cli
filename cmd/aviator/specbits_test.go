@@ -22,7 +22,9 @@ import (
 const specbitSetReply = `{"specbit_set":{"id":3,"summary":"Signed webhooks","head_sha":"abc",` +
 	`"author":{"role":"coding_agent","model":"claude-fable-5-1","harness":"claude-code","skills":null},"created_at":"2026-11-17T00:00:00+00:00","specbits":[` +
 	`{"id":31,"key":"gate","category":"Services","title":"Gate","diagram":"flowchart LR\n  a --> b",` +
-	`"body":null,"references":[{"type":"file","target":"a.py:40-48"}],"pr_numbers":[12]},` +
+	`"body":null,"references":[{"type":"file","target":"a.py:40-48"}],"pr_numbers":[12],` +
+	`"image":{"sha256":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",` +
+	`"alt":"The gate","content_type":"image/png","width":640,"height":480}},` +
 	`{"id":32,"category":"Data model","title":"Model","diagram":null,` +
 	`"body":"Adds a table.","references":[],"pr_numbers":null}]}}`
 
@@ -86,9 +88,9 @@ func TestSpecbitsList(t *testing.T) {
 	for _, want := range []string{
 		"r/4 Signed webhooks\n",
 		"submitted 2026-11-17T00:00:00+00:00 · as coding_agent (claude-fable-5-1, claude-code) · at abc\n",
-		"ID   CATEGORY    DIAGRAM  BODY  REFS  TITLE\n",
-		"#31  Services    yes      no    1     Gate\n",
-		"#32  Data model  no       yes   0     Model\n",
+		"ID   CATEGORY    DIAGRAM  BODY  IMAGE  REFS  TITLE\n",
+		"#31  Services    yes      no    yes    1     Gate\n",
+		"#32  Data model  no       yes   no     0     Model\n",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("list lacks %q:\n%s", want, out)
@@ -116,6 +118,7 @@ func TestSpecbitsShow(t *testing.T) {
 		"#31 Gate\n  Services · key gate · PRs #12\n" +
 			"  submitted 2026-11-17T00:00:00+00:00 · as coding_agent (claude-fable-5-1, claude-code) · at abc\n",
 		"References:\n  a.py:40-48\n",
+		"\nImage:\n  The gate\n  image/png · 640x480 · sha256 9f86d08\n",
 		"Diagram:\n```mermaid\nflowchart LR\n  a --> b\n```\n",
 	} {
 		if !strings.Contains(out, want) {
@@ -124,6 +127,9 @@ func TestSpecbitsShow(t *testing.T) {
 	}
 	if strings.Contains(out, "Body:") {
 		t.Errorf("show has a body for a null one:\n%s", out)
+	}
+	if out := runCommand(t, specbitsShowCmd, "r/4", "32"); strings.Contains(out, "Image:") {
+		t.Errorf("show has an image for a null one:\n%s", out)
 	}
 
 	specbitsFlags.JSON = true
@@ -241,15 +247,19 @@ func TestSpecbitsJSONOmitsAbsentFields(t *testing.T) {
 		}
 	}
 	diagramOnly, textOnly := parsed.SpecbitSet.Specbits[0], parsed.SpecbitSet.Specbits[1]
-	for key, present := range map[string]bool{"diagram": true, "body": false, "pr_numbers": true} {
+	for key, present := range map[string]bool{"diagram": true, "body": false, "pr_numbers": true, "image": true} {
 		if _, ok := diagramOnly[key]; ok != present {
 			t.Errorf("diagram-only specbit has %s = %v, want %v:\n%s", key, ok, present, out)
 		}
 	}
-	for key, present := range map[string]bool{"diagram": false, "body": true, "pr_numbers": false} {
+	for key, present := range map[string]bool{"diagram": false, "body": true, "pr_numbers": false, "image": false} {
 		if _, ok := textOnly[key]; ok != present {
 			t.Errorf("text-only specbit has %s = %v, want %v:\n%s", key, ok, present, out)
 		}
+	}
+	if image, _ := diagramOnly["image"].(map[string]any); image["content_type"] != "image/png" || image["width"] != float64(640) ||
+		image["alt"] != "The gate" {
+		t.Errorf("image = %v", diagramOnly["image"])
 	}
 	if refs, ok := textOnly["references"].([]any); !ok || len(refs) != 0 {
 		t.Errorf("empty references = %v, want []", textOnly["references"])
@@ -289,7 +299,7 @@ func TestSpecbitsListWithoutSummary(t *testing.T) {
 	if want := "r/4\n  submitted 2026-11-17T00:00:00+00:00 · "; !strings.HasPrefix(out, want) {
 		t.Errorf("list without a summary:\n%s", out)
 	}
-	if !strings.Contains(out, "#31  Services    yes      no    1     Gate\n") {
+	if !strings.Contains(out, "#31  Services    yes      no    yes    1     Gate\n") {
 		t.Errorf("list lost its table:\n%s", out)
 	}
 }
@@ -485,6 +495,10 @@ func TestSpecbitsRoundTrip(t *testing.T) {
 			if key := list[0].(map[string]any)["key"]; key != "gate" {
 				t.Errorf("sent key %v, want gate", key)
 			}
+			wantImage := map[string]any{"sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08", "alt": "The gate"}
+			if image := list[0].(map[string]any)["image"]; !reflect.DeepEqual(image, wantImage) {
+				t.Errorf("sent image %v, want %v", image, wantImage)
+			}
 		})
 	}
 }
@@ -598,7 +612,7 @@ func TestOldCommandNamesRunSpecbits(t *testing.T) {
 			if len(*got) != 1 || (*got)[0] != "GET /api/v1/verify/4/specbits " {
 				t.Errorf("requests = %q", *got)
 			}
-			if !strings.Contains(out, "#31  Services    yes      no    1     Gate\n") || strings.Contains(out, "now aviator specbits") {
+			if !strings.Contains(out, "#31  Services    yes      no    yes    1     Gate\n") || strings.Contains(out, "now aviator specbits") {
 				t.Errorf("stdout =\n%s", out)
 			}
 			if !strings.Contains(errOut, "is now aviator specbits") {
