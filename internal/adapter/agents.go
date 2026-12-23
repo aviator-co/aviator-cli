@@ -105,11 +105,11 @@ func (a settingsAgent) Uninstall(scope Scope, repoRoot string) (Change, error) {
 	return settingsLayout(a.id, a.windowsCommands).uninstall(a.HookFile(scope, repoRoot))
 }
 
-func (a settingsAgent) EmitSessionStart(stdout io.Writer, signedIn bool, updateNotice func() string) error {
+func (a settingsAgent) EmitSessionStart(stdout io.Writer, repoHooked, signedIn bool, updateNotice func() string) error {
 	if a.deferToCursor() {
 		return nil
 	}
-	return emitSessionStart(stdout, a.install, signedIn, updateNotice())
+	return emitSessionStart(stdout, a.install, repoHooked, signedIn, updateNotice())
 }
 
 func (a settingsAgent) EmitPostToolUse(stdin io.Reader, stdout io.Writer) error {

@@ -87,8 +87,8 @@ func cursorLayoutFor(scope Scope) hookLayout {
 const cursorInstall = "tell the user to install the aviator plugin from the " +
 	"aviator-co/agent-plugins marketplace in Cursor's plugin settings."
 
-func (cursorAgent) EmitSessionStart(stdout io.Writer, signedIn bool, updateNotice func() string) error {
-	return emitCursorContext(stdout, sessionContext(cursorInstall, signedIn, updateNotice()))
+func (cursorAgent) EmitSessionStart(stdout io.Writer, repoHooked, signedIn bool, updateNotice func() string) error {
+	return emitCursorContext(stdout, sessionContext(cursorInstall, repoHooked, signedIn, updateNotice()))
 }
 
 func (cursorAgent) EmitPreToolUse(stdin io.Reader, stdout io.Writer) error {
@@ -156,7 +156,7 @@ func cursorPowerShellCallback(subcommand string) string {
 	}
 	missing, _ := marshalNoHTML(map[string]string{"additional_context": missingCLIText})
 	failed, _ := marshalNoHTML(map[string]string{"additional_context": failedCLIText})
-	return cd + "if (Get-Command aviator -ErrorAction SilentlyContinue) { aviator hooks session-start --agent=" +
+	return cd + "if (Get-Command aviator -ErrorAction SilentlyContinue) { $input | aviator hooks session-start --agent=" +
 		cursorID + " 2>$null; if ($LASTEXITCODE -ne 0) { " + psQuote(string(failed)) +
 		" } } else { " + psQuote(string(missing)) + " }"
 }
@@ -191,14 +191,7 @@ func cursorHooksRunHere() bool {
 		paths = append(paths, a.HookFile(ScopeTeam, dir))
 	}
 	for _, path := range paths {
-		if path == "" {
-			continue
-		}
-		_, events, err := readSettings(path)
-		if err != nil {
-			continue
-		}
-		if found, err := cursorLayout.ourHooks(events); err == nil && len(found) > 0 {
+		if cursorLayout.installedIn(path) {
 			return true
 		}
 	}

@@ -23,7 +23,7 @@ const pluginRepo = "https://github.com/aviator-co/agent-plugins"
 const setupBranch = "aviator-setup"
 
 var errNotInRepo = errors.Sentinel(
-	"`aviator init` sets up a git repository, so run it from inside one")
+	"--scope team and --scope local set up a git repository, so run `aviator init` from inside one")
 
 var initFlags struct {
 	Scope  string
@@ -37,10 +37,10 @@ var initCmd = &cobra.Command{
 	Long: "Set up AI coding agents to capture a change's intent and acceptance\n" +
 		"criteria for Aviator Verify as you open a PR. Signs you in first if you\n" +
 		"need to.\n\n" +
-		"The agent config is written into this repository, so committing it sets\n" +
-		"up your team too. --scope self writes your own agent config instead,\n" +
-		"covering every repository on this machine and leaving the working tree\n" +
-		"untouched. --scope local writes your own config in just this repository.\n\n" +
+		"Writes your own agent config, covering every repository on this machine\n" +
+		"and leaving the working tree untouched. --scope team writes it into this\n" +
+		"repository instead, so committing it sets up your team too. --scope local\n" +
+		"writes your own config in just this repository.\n\n" +
 		"Re-run any time to add agents, update, or reconcile.\n\n" +
 		"Which scope to use: " + docsHooks + "#who-the-setup-covers",
 	Args: cobra.NoArgs,
@@ -66,7 +66,7 @@ func runInit(cmd *cobra.Command, _ []string) error {
 		return err
 	}
 	if len(agents) == 0 {
-		fmt.Println("No agents selected — nothing to do.")
+		fmt.Println("Found no supported agent on this machine. Name yours with --agents, such as --agents=claude.")
 		return nil
 	}
 
@@ -80,13 +80,14 @@ func runInit(cmd *cobra.Command, _ []string) error {
 
 	if scope == adapter.ScopeTeam {
 		printCommitSteps(written, agents)
+		printPluginNote()
 	} else {
 		printScopeNote(scope, written, agents)
 	}
-	printOnboardNote()
-	printPluginNote()
 	if signedOut {
 		printAuthNote()
+	} else {
+		printNextStep(agents)
 	}
 	return nil
 }
@@ -253,8 +254,7 @@ func printScopeNote(scope adapter.Scope, written []string, agents []adapter.Adap
 	}
 	switch scope {
 	case adapter.ScopeSelf:
-		fmt.Printf("\nSet up for you across every repository on this machine. Nothing was added\n" +
-			"to this repo.\n")
+		fmt.Println("  Covers every repository on this machine. For your whole team: aviator init --scope team")
 		return
 	case adapter.ScopeLocal:
 		fmt.Println("\nSet up for you in this repo only. Don't commit it.")
@@ -297,10 +297,13 @@ func printTeammateNote(agents []adapter.Adapter) {
 	}
 }
 
-func printOnboardNote() {
-	fmt.Printf("\n%s New to Verify? In your agent, ask it to run `aviator onboard author`, and it\n",
-		colors.Faint("·"))
-	fmt.Println("  walks you through your first review.")
+func printNextStep(agents []adapter.Adapter) {
+	restart, ask := "your coding agents", "one"
+	if len(agents) == 1 {
+		restart, ask = agents[0].DisplayName(), "it"
+	}
+	fmt.Printf("\nNext: restart %s in your repository, then ask %s:\n", restart, ask)
+	fmt.Println("  Run `aviator onboard author` and walk me through my first review")
 }
 
 func printPluginNote() {
@@ -330,8 +333,8 @@ func displayPath(root, path string) string {
 }
 
 func init() {
-	initCmd.Flags().StringVar(&initFlags.Scope, "scope", "",
-		"team (committed to this repo, the default), self (your config, every repo) or local (just you, this repo)")
+	initCmd.Flags().StringVar(&initFlags.Scope, "scope", "self",
+		"self (your config, every repo), team (committed to this repo) or local (just you, this repo)")
 	initCmd.Flags().StringVar(&initFlags.Agents, "agents", "",
 		"comma-separated agent ids (default: all supported for team, detected otherwise)")
 	initCmd.Flags().BoolVar(&initFlags.Yes, "yes", false,

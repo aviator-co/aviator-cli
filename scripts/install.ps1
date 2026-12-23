@@ -46,7 +46,8 @@ function Install-Aviator {
 		New-Item -ItemType Directory -Force $dir | Out-Null
 		$exe = Join-Path $dir 'aviator.exe'
 		Remove-Item "$exe.old" -Force -ErrorAction SilentlyContinue
-		if (Test-Path $exe) {
+		$upgrade = Test-Path $exe
+		if ($upgrade) {
 			Move-Item $exe "$exe.old" -Force
 		}
 		Move-Item "$tmp\aviator.exe" $exe
@@ -54,6 +55,9 @@ function Install-Aviator {
 		Remove-Item $tmp -Recurse -Force
 	}
 	Write-Host "Installed aviator $tag to $exe"
+	if (-not $upgrade) {
+		Write-Host 'Next, run `aviator init` to set up your coding agents and sign in.'
+	}
 
 	$userPath = (Get-Item 'HKCU:\Environment').GetValue('Path', '', 'DoNotExpandEnvironmentNames')
 	if (($userPath -split ';') -notcontains $dir) {

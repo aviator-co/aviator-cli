@@ -90,6 +90,7 @@ brews:
     install: |
       bin.install "aviator"
       generate_completions_from_executable(bin/"aviator", "completion", shells: [:bash, :zsh, :fish])
+    caveats: "Run `aviator init` to set up your coding agents and sign in."
 
   - name: aviator-nightly
     description: "CLI tool to submit verifications and create runbooks on Aviator (nightly build)."
@@ -108,6 +109,7 @@ brews:
     install: |
       bin.install "aviator"
       generate_completions_from_executable(bin/"aviator", "completion", shells: [:bash, :zsh, :fish])
+    caveats: "Run `aviator init` to set up your coding agents and sign in."
 
 winget:
   - name: aviator
@@ -115,6 +117,7 @@ winget:
     package_identifier: "Aviator.AviatorCLI"
     package_name: "aviator"
     short_description: "CLI tool to submit verifications and create runbooks on Aviator."
+    installation_notes: "Run `aviator init` to set up your coding agents and sign in."
     homepage: "https://aviator.co"
     license: "MIT"
     skip_upload: auto

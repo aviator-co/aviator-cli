@@ -138,13 +138,24 @@ known_shell() {
 	return 1
 }
 
+next_step() {
+	[ -z "$upgrade" ] || return 0
+	case ":$PATH:" in
+	*":$dir:"*) echo "Next, run \`aviator init\` to set up your coding agents and sign in." ;;
+	*) echo "Next, open a new terminal and run \`aviator init\` to set up your coding agents and sign in." ;;
+	esac
+}
+
 main() {
+	upgrade=
+	[ ! -e "$dir/aviator" ] || upgrade=1
 	download
 	if ! known_shell; then
 		case ":$PATH:" in
 		*":$dir:"*) ;;
 		*) echo "aviator: put $dir on PATH in your $(basename "$(user_shell)") startup file, then restart any running coding agents." >&2 ;;
 		esac
+		next_step
 		return
 	fi
 	if [ -n "$(missing_modes)" ]; then
@@ -158,9 +169,11 @@ main() {
 			echo "  $mode shell: aviator is $found" >&2
 		done
 		echo "Put $dir first on PATH in your shell's startup file, then open a new terminal." >&2
+		next_step
 		exit 1
 	fi
 	echo "New shells, including the ones Claude Code, Codex and Cursor start, find aviator at $dir/aviator."
+	next_step
 }
 
 main

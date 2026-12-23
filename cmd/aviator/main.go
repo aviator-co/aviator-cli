@@ -23,6 +23,7 @@ var rootFlags struct {
 var rootCmd = &cobra.Command{
 	Use:     "aviator",
 	Short:   "Aviator CLI — submit and manage verifications",
+	Long:    "Aviator CLI — submit and manage verifications\n\nGet started: aviator init",
 	Version: config.Version,
 
 	// We handle error and usage printing ourselves.

@@ -65,14 +65,13 @@ names the right command for any other.
 
 ## Get started
 
-Run this in your repository:
-
 ```bash
 aviator init
 ```
 
 It signs you in through your browser and
-[sets up your coding agents](#set-up-your-agents).
+[sets up your coding agents](#set-up-your-agents) in every repository on this
+machine.
 
 ## Authentication
 
@@ -132,13 +131,14 @@ acceptance criteria for Verify as you open a PR, and read a PR's Verify review
 when you review it:
 
 ```bash
-aviator init                 # in this repo, committed for your whole team
-aviator init --scope self    # just you, in every repo on this machine
+aviator init                 # just you, in every repo on this machine
+aviator init --scope team    # in this repo, committed for your whole team
 aviator init --scope local   # just you, in this repo only
 ```
 
 `--scope local` writes `.claude/settings.local.json` and covers Claude Code
-only. Re-run `init` any time to update; `aviator hooks uninstall` removes the
+only. If both you and a repo have the hooks, your agent still gets each reminder
+once. Re-run `init` any time to update; `aviator hooks uninstall` removes the
 hooks.
 
 The skills the hooks name come from the Aviator plugin in
