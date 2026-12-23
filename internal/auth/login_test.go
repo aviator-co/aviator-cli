@@ -150,7 +150,7 @@ func TestCallbackIgnoresStrayRequests(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	results := serveCallback(ctx, listener, redirectPath, "the-state")
+	results := serveCallback(ctx, listener, redirectPath, "the-state", "https://app.example.com/onboarding/verify")
 
 	get := func(t *testing.T, rawURL string, host string) int {
 		t.Helper()
@@ -204,6 +204,40 @@ func TestCallbackIgnoresStrayRequests(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("the genuine callback was never reported")
+	}
+}
+
+func TestCallbackContinuesToOnboarding(t *testing.T) {
+	onboarding, err := onboardingURL("https://app.example.com/oauth/authorize")
+	if err != nil {
+		t.Fatalf("onboardingURL: %v", err)
+	}
+	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error {
+		return http.ErrUseLastResponse
+	}}
+	for query, want := range map[string]string{
+		"code=c&state=s&onboarding=1":              "https://app.example.com/onboarding/verify",
+		"code=c&state=s":                           "",
+		"error=access_denied&state=s&onboarding=1": "",
+		"code=c&state=wrong&onboarding=1":          "",
+	} {
+		t.Run(query, func(t *testing.T) {
+			listener, redirectURI, err := listenLoopback(t.Context())
+			if err != nil {
+				t.Fatalf("listenLoopback: %v", err)
+			}
+			defer func() { _ = listener.Close() }()
+			serveCallback(t.Context(), listener, redirectPath, "s", onboarding)
+
+			resp, err := client.Get(redirectURI + "?" + query) //nolint:noctx
+			if err != nil {
+				t.Fatalf("GET: %v", err)
+			}
+			_ = resp.Body.Close()
+			if got := resp.Header.Get("Location"); got != want {
+				t.Errorf("Location = %q, want %q", got, want)
+			}
+		})
 	}
 }
 

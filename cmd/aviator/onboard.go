@@ -102,13 +102,16 @@ func gatherOnboardFacts(ctx context.Context, role string) []string {
 		}
 	}
 
-	if !api.HasCredentials() {
-		return append(facts, "Aviator: not signed in to "+host+". The user needs to run `aviator login`.")
+	var client *api.Client
+	err = api.CheckSignIn(ctx)
+	if err == nil {
+		client, err = api.NewClient()
 	}
-	client, err := api.NewClient()
-	if err != nil {
-		return append(facts, "Aviator: couldn't use the credentials for "+host+" ("+err.Error()+"). "+
-			"The user may need to run `aviator login` again.")
+	switch {
+	case needsSignIn(err):
+		return append(facts, "Aviator: not signed in to "+host+". The user needs to run `aviator login`.")
+	case err != nil:
+		return append(facts, "Aviator: couldn't check the sign-in to "+host+" ("+err.Error()+").")
 	}
 
 	switch role {
