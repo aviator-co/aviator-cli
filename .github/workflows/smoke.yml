@@ -1,0 +1,154 @@
+name: smoke test
+
+# Installs and upgrades to a published release the ways users do. Called by both release workflows.
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: "Release to test. A -nightly tag is tested as a nightly, any other as stable."
+        required: true
+        type: string
+
+permissions:
+  contents: "read"
+
+env:
+  TAG: ${{ inputs.tag }}
+  RELEASES: https://github.com/aviator-co/aviator-cli/releases
+  CHANNEL: ${{ endsWith(inputs.tag, '-nightly') && 'nightly' || 'stable' }}
+
+jobs:
+  install-script:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, shell: /bin/bash }
+          - { os: macos-latest, shell: /bin/zsh }
+          - { os: windows-latest, shell: powershell }
+          - { os: windows-latest, shell: pwsh }
+          - { os: windows-latest, shell: cmd }
+          - { os: windows-11-arm, shell: cmd }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      SCRIPTS: ${{ endsWith(inputs.tag, '-nightly') && format('download/{0}', inputs.tag) || 'latest/download' }}
+      AVIATOR_RELEASE_CHANNEL: ${{ endsWith(inputs.tag, '-nightly') && 'nightly' || '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: install.sh
+        if: runner.os != 'Windows'
+        env:
+          SHELL: ${{ matrix.shell }}
+        run: .github/scripts/expect-version.sh ~/.local/bin/aviator 'curl -fsSL "$RELEASES/$SCRIPTS/install.sh" | sh'
+      - name: install.ps1
+        if: runner.os == 'Windows' && matrix.shell != 'cmd'
+        env:
+          POWERSHELL: ${{ matrix.shell }}
+        run: .github/scripts/expect-version.sh ~/.local/bin/aviator '"$POWERSHELL" -NoProfile -Command "irm $RELEASES/$SCRIPTS/install.ps1 | iex"'
+      - name: install.ps1 from Command Prompt
+        if: matrix.shell == 'cmd'
+        env:
+          INSTALL: powershell -ExecutionPolicy Bypass -c "irm ${{ env.RELEASES }}/${{ env.SCRIPTS }}/install.ps1 | iex"
+        run: .github/scripts/expect-version.sh ~/.local/bin/aviator 'cmd <<< "$INSTALL"'
+
+  upgrade:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            archive: aviator-cli_*_linux_x86_64.tar.gz
+            extract: tar -xzf previous/*.tar.gz -C ~/.local/bin aviator
+            upgrade: ~/.local/bin/aviator upgrade
+          - os: windows-latest
+            archive: aviator-cli_*_windows_x86_64.zip
+            extract: /c/Windows/System32/tar.exe -xf previous/*.zip -C ~/.local/bin aviator.exe
+            upgrade: pwsh -NoProfile -Command '& $HOME/.local/bin/aviator.exe upgrade; exit $LASTEXITCODE'
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the previous release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARCHIVE: ${{ matrix.archive }}
+          EXTRACT: ${{ matrix.extract }}
+        run: |
+          previous=$(gh release list --json tagName --jq "[.[].tagName | select(. != \"$TAG\" and endswith(\"-nightly\") == (\"$CHANNEL\" == \"nightly\"))][0]")
+          gh release download "$previous" --pattern "$ARCHIVE" --dir previous
+          mkdir -p ~/.local/bin
+          bash -euc "$EXTRACT"
+          [ "$(~/.local/bin/aviator version)" = "$previous" ]
+      - name: aviator upgrade
+        env:
+          UPGRADE: ${{ matrix.upgrade }}
+        run: .github/scripts/expect-version.sh ~/.local/bin/aviator "$UPGRADE"
+
+  winget:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: winget-manifest
+          path: winget
+      - name: Validate and install the manifest
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $manifest = (Get-ChildItem winget -Recurse -Filter *.installer.yaml).DirectoryName
+          winget validate --manifest $manifest --ignore-warnings --disable-interactivity
+          winget settings --enable LocalManifestFiles
+          winget install --manifest $manifest --accept-package-agreements --accept-source-agreements --disable-interactivity
+          $version = & "$env:LOCALAPPDATA\Microsoft\WinGet\Links\aviator.exe" version
+          if ($version -ne $env:TAG) { throw "Got $version, want $env:TAG" }
+
+  homebrew:
+    runs-on: macos-latest
+    steps:
+      - name: Install the formula
+        env:
+          FORMULA: aviator-co/tap/${{ endsWith(inputs.tag, '-nightly') && 'aviator-nightly' || 'aviator' }}
+        run: |
+          brew trust aviator-co/tap
+          brew install "$FORMULA"
+          version=$("$(brew --prefix)/bin/aviator" version)
+          [ "$version" = "$TAG" ] || { echo "Got $version, want $TAG"; exit 1; }
+
+  packages:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: debian:stable-slim
+            setup: |
+              apt-get update && apt-get install -y ca-certificates curl
+              echo "deb [trusted=yes] https://apt.fury.io/aviator/ /" > /etc/apt/sources.list.d/fury.list
+            stable: apt-get update && apt-get install -y aviator-cli
+            nightly: curl -fsSLo /tmp/aviator.deb "$RELEASES/download/$TAG/aviator-cli_${TAG#v}_linux_amd64.deb" && apt-get install -y /tmp/aviator.deb
+          - image: fedora:44
+            setup: printf '[fury]\nname=Aviator\nbaseurl=https://yum.fury.io/aviator/\nenabled=1\ngpgcheck=0\n' > /etc/yum.repos.d/fury.repo
+            stable: dnf install -y aviator-cli && dnf upgrade -y --refresh aviator-cli
+            nightly: dnf install -y "$RELEASES/download/$TAG/aviator-cli_${TAG#v}_linux_amd64.rpm"
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the package
+        shell: bash
+        env:
+          SETUP: ${{ matrix.setup }}
+          INSTALL: ${{ endsWith(inputs.tag, '-nightly') && matrix.nightly || matrix.stable }}
+        run: |
+          bash -euc "$SETUP"
+          .github/scripts/expect-version.sh /usr/bin/aviator "$INSTALL"
