@@ -65,6 +65,7 @@ func init() {
 		initCmd,
 		skillCmd,
 		upgradeCmd,
+		onboardCmd,
 		versionCmd,
 	)
 }
