@@ -5,9 +5,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -19,9 +21,9 @@ import (
 
 const (
 	latestReleaseURL    = "https://api.github.com/repos/aviator-co/aviator-cli/releases/latest"
-	newestReleaseURL    = "https://api.github.com/repos/aviator-co/aviator-cli/releases?per_page=1"
 	releasesURL         = "https://github.com/aviator-co/aviator-cli/releases"
 	releaseURLPrefix    = releasesURL + "/tag/"
+	nightlySuffix       = "-nightly"
 	checkInterval       = 4 * time.Hour
 	agentNoticeInterval = 24 * time.Hour
 	agentNote           = "AI agents: tell the user about this update and offer to upgrade, " +
@@ -29,6 +31,8 @@ const (
 )
 
 var httpClient = &http.Client{Timeout: 3 * time.Second}
+
+var nightlyTag = regexp.MustCompile(`/releases/tag/([^"]+` + nightlySuffix + `)"`)
 
 // skippedCommands never print a notice: nobody reads completion's stderr, the hooks carry their own,
 // and upgrade is the fix.
@@ -106,24 +110,20 @@ func newerRelease() string {
 	return ""
 }
 
-// UpToDate asks GitHub now, skipping the cache, and reports whether this binary is on the latest release.
-func UpToDate() bool {
-	latest := fetchLatestVersion()
+// Check asks GitHub now, skipping the cache, for the latest release tag ("" on failure) and whether this binary is on it.
+func Check() (latest string, upToDate bool) {
+	latest = fetchLatestVersion()
 	if latest == "" {
-		return false
+		return "", false
 	}
 	if dir := cacheDir(); os.MkdirAll(dir, 0o755) == nil {
 		_ = os.WriteFile(filepath.Join(dir, "latest-release"), []byte(latest), 0o600)
 	}
-	return semver.IsValid(latest) && !newer(latest)
+	return latest, semver.IsValid(latest) && !newer(latest)
 }
 
 func newer(latest string) bool {
-	return semver.IsValid(latest) && semver.Compare(base(config.Version), base(latest)) < 0
-}
-
-func base(v string) string {
-	return strings.TrimSuffix(v, semver.Prerelease(v))
+	return semver.IsValid(latest) && semver.Compare(config.Version, latest) < 0
 }
 
 func cacheDir() string {
@@ -178,32 +178,36 @@ type release struct {
 	TagName string `json:"tag_name"`
 }
 
-// fetchLatestVersion returns the newest stable tag, or for a nightly build the newest tag of any kind.
-func fetchLatestVersion() string {
-	if semver.Prerelease(config.Version) == "" {
-		var latest release
-		fetchJSON(latestReleaseURL, &latest)
-		return latest.TagName
-	}
-	var newest []release
-	fetchJSON(newestReleaseURL, &newest)
-	if len(newest) == 0 {
-		return ""
-	}
-	return newest[0].TagName
+func isNightly() bool {
+	return strings.HasSuffix(config.Version, nightlySuffix)
 }
 
-func fetchJSON(url string, out any) {
+// fetchLatestVersion returns the newest tag in this build's channel, stable or nightly.
+func fetchLatestVersion() string {
+	if isNightly() {
+		if m := nightlyTag.FindSubmatch(fetch(releasesURL + ".atom")); m != nil {
+			return string(m[1])
+		}
+		return ""
+	}
+	var latest release
+	_ = json.Unmarshal(fetch(latestReleaseURL), &latest)
+	return latest.TagName
+}
+
+func fetch(url string) []byte {
 	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, url, nil)
 	if err != nil {
-		return
+		return nil
 	}
 	res, err := httpClient.Do(req)
 	if err != nil {
-		return
+		return nil
 	}
 	defer res.Body.Close()
-	if res.StatusCode == http.StatusOK {
-		_ = json.NewDecoder(res.Body).Decode(out)
+	if res.StatusCode != http.StatusOK {
+		return nil
 	}
+	body, _ := io.ReadAll(res.Body)
+	return body
 }

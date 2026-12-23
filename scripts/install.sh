@@ -1,6 +1,7 @@
 #!/bin/sh
 # Installs the latest aviator release into ~/.local/bin, puts it on PATH, and checks that new shells
 # (including the ones coding agents start) find it. Run it again to upgrade.
+# AVIATOR_RELEASE_CHANNEL=nightly installs the newest nightly instead.
 set -eu
 
 repo="https://github.com/aviator-co/aviator-cli"
@@ -25,8 +26,23 @@ download() {
 		;;
 	esac
 
-	tag=$(curl -fsSLI -o /dev/null -w '%{url_effective}' "$repo/releases/latest")
-	tag=${tag##*/}
+	case "${AVIATOR_RELEASE_CHANNEL:-stable}" in
+	stable)
+		tag=$(curl -fsSLI -o /dev/null -w '%{url_effective}' "$repo/releases/latest")
+		tag=${tag##*/}
+		;;
+	nightly)
+		tag=$(curl -fsSL "$repo/releases.atom" | sed -n 's|.*/releases/tag/\([^"]*-nightly\)".*|\1|p' | head -n 1)
+		if [ -z "$tag" ]; then
+			echo "aviator: couldn't find the newest nightly on GitHub" >&2
+			exit 1
+		fi
+		;;
+	*)
+		echo "aviator: AVIATOR_RELEASE_CHANNEL must be stable or nightly" >&2
+		exit 1
+		;;
+	esac
 	archive="aviator-cli_${tag#v}_${os}_${arch}.tar.gz"
 
 	tmp=$(mktemp -d)

@@ -83,6 +83,26 @@ func TestNoNoticeWhenCurrent(t *testing.T) {
 	}
 }
 
+func TestNightlyFollowsNightlies(t *testing.T) {
+	setup(t, "")
+	feed := `<link href="https://github.com/aviator-co/aviator-cli/releases/tag/v0.0.41"/>
+<link href="https://github.com/aviator-co/aviator-cli/releases/tag/v0.0.41-rc2-nightly"/>
+<link href="https://github.com/aviator-co/aviator-cli/releases/tag/v0.0.41-rc1-nightly"/>`
+	httpClient = &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(feed))}, nil
+	})}
+	for version, want := range map[string]bool{
+		"v0.0.41-rc1-nightly": false,
+		"v0.0.41-rc2-nightly": true,
+		"v0.0.42-rc1-nightly": true,
+	} {
+		config.Version = version
+		if latest, upToDate := Check(); latest != "v0.0.41-rc2-nightly" || upToDate != want {
+			t.Errorf("Check() on %s = %q, %v, want v0.0.41-rc2-nightly, %v", version, latest, upToDate, want)
+		}
+	}
+}
+
 func TestUpgradeSkipsTheNoticeUnderAnyName(t *testing.T) {
 	setup(t, "v0.0.41")
 	args := os.Args
