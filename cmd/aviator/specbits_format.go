@@ -21,12 +21,12 @@ func formatSpecbitSet(runbookNumber int, s *api.SpecbitSet) string {
 	b.WriteString("\n")
 	fmt.Fprintf(&b, "  %s\n\n", colors.Faint(formatSpecbitSetOrigin(s)))
 	w := tabwriter.NewWriter(&b, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(w, "ID\tCATEGORY\tDIAGRAM\tBODY\tREFS\tTITLE")
+	fmt.Fprintln(w, "ID\tCATEGORY\tDIAGRAM\tBODY\tIMAGE\tREFS\tTITLE")
 	for i := range s.Specbits {
 		a := &s.Specbits[i]
-		fmt.Fprintf(w, "#%d\t%s\t%s\t%s\t%d\t%s\n", a.ID, a.Category,
+		fmt.Fprintf(w, "#%d\t%s\t%s\t%s\t%s\t%d\t%s\n", a.ID, a.Category,
 			yesNo(strings.TrimSpace(deref(a.Diagram)) != ""), yesNo(strings.TrimSpace(deref(a.Body)) != ""),
-			len(a.References), a.Title)
+			yesNo(a.Image != nil), len(a.References), a.Title)
 	}
 	_ = w.Flush()
 	return b.String()
@@ -72,10 +72,29 @@ func formatSpecbitDetail(set *api.SpecbitSet, a *api.Specbit) string {
 	if body := strings.TrimSpace(deref(a.Body)); body != "" {
 		fmt.Fprintf(&b, "\nBody:\n%s\n", indent(body, "  "))
 	}
+	if a.Image != nil {
+		b.WriteString("\nImage:\n")
+		if alt := strings.TrimSpace(deref(a.Image.Alt)); alt != "" {
+			fmt.Fprintf(&b, "%s\n", indent(alt, "  "))
+		}
+		fmt.Fprintf(&b, "  %s\n", colors.Faint(formatSpecbitImage(a.Image)))
+	}
 	if diagram := strings.TrimSpace(deref(a.Diagram)); diagram != "" {
 		fmt.Fprintf(&b, "\nDiagram:\n```mermaid\n%s\n```\n", diagram)
 	}
 	return b.String()
+}
+
+func formatSpecbitImage(img *api.SpecbitImage) string {
+	parts := []string{}
+	if img.ContentType != "" {
+		parts = append(parts, img.ContentType)
+	}
+	if img.Width != nil && img.Height != nil {
+		parts = append(parts, fmt.Sprintf("%dx%d", *img.Width, *img.Height))
+	}
+	parts = append(parts, "sha256 "+shortSHA(img.SHA256))
+	return strings.Join(parts, " · ")
 }
 
 func yesNo(b bool) string {
@@ -99,6 +118,15 @@ type specbitJSON struct {
 	Body       *string                `json:"body,omitempty"`
 	References []specbitReferenceJSON `json:"references"`
 	PRNumbers  []int                  `json:"pr_numbers,omitzero"`
+	Image      *specbitImageJSON      `json:"image,omitempty"`
+}
+
+type specbitImageJSON struct {
+	SHA256      string  `json:"sha256"`
+	Alt         *string `json:"alt,omitempty"`
+	ContentType string  `json:"content_type"`
+	Width       *int    `json:"width,omitempty"`
+	Height      *int    `json:"height,omitempty"`
 }
 
 type specbitSetJSON struct {
@@ -129,6 +157,10 @@ func newSpecbitJSON(a *api.Specbit) specbitJSON {
 	for _, r := range a.References {
 		out.References = append(out.References, specbitReferenceJSON(r))
 	}
+	if a.Image != nil {
+		img := specbitImageJSON(*a.Image)
+		out.Image = &img
+	}
 	return out
 }
 
@@ -148,6 +180,18 @@ func newSpecbitSetJSON(s *api.SpecbitSet) *specbitSetJSON {
 		out.Specbits = append(out.Specbits, newSpecbitJSON(&s.Specbits[i]))
 	}
 	return out
+}
+
+// specbitSubmitJSON is the set submit leaves on the session plus how many of
+// the file's images it uploaded and how many the server already had.
+type specbitSubmitJSON struct {
+	specbitSetResponseJSON
+	Images specbitImageCountsJSON `json:"images"`
+}
+
+type specbitImageCountsJSON struct {
+	Uploaded        int `json:"uploaded"`
+	AlreadyUploaded int `json:"already_uploaded"`
 }
 
 func newSpecbitSetResponseJSON(runbookNumber int, s *api.SpecbitSet) specbitSetResponseJSON {

@@ -271,8 +271,8 @@ https://docs.aviator.co/verify/how-to-guides/submitting-evidence-from-your-own-r
 ### Describe how a change is built
 
 Specbits are the short tables, notes, and diagrams a session's review page
-shows in its Overview: each one has a Mermaid diagram, a markdown body, or
-both, plus the files it's about. A PR author's coding agent usually writes
+shows in its Overview: each one has a Mermaid diagram or an image, a markdown
+body, or one of the two with a body, plus the files it's about. A PR author's coding agent usually writes
 them.
 
 ```bash
@@ -288,8 +288,12 @@ To change one specbit, edit the `specbit_set` from `list --json` and submit
 it again without its `id` and `created_at` or the specbits' `id`s, which the
 server rejects. Put in your own `author` and the current `head_sha`, or drop
 `head_sha` so file links follow the run's commit. Keep each specbit's `key`,
-the name that lets its comments follow it when its title changes. The file's
-list goes under
+the name that lets its comments follow it when its title changes. An image's
+`content_type`, `width` and `height` are dropped on submit. To add a picture,
+give a specbit `"image": {"file": "shots/page.png", "alt": "..."}`: the CLI
+uploads the png, jpg or webp file (at most 7 MiB, a path relative to the
+JSON file) and sends its `sha256` instead; `{"evidence_id": ...}` names a
+screenshot from `aviator scenarios`. The file's list goes under
 `specbits`; files that use the older `artifacts` key still work.
 `aviator specbits submit --help` has the file format. It needs a user access
 token (`aviator login` or a personal token). `--json` prints the result as a

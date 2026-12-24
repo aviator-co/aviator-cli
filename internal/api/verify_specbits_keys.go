@@ -8,21 +8,25 @@ import (
 	"emperror.dev/errors"
 )
 
-var unknownKeyIssue = regexp.MustCompile("^Invalid value for `(specbits|artifacts)\\.[0-9]+\\.key`: Extra inputs are not permitted$")
+var unknownFieldIssue = regexp.MustCompile("^Invalid value for `(?:specbits|artifacts)\\.[0-9]+\\.(key|image)`: Extra inputs are not permitted$")
 
-// isUnknownSpecbitKey reports whether err is a backend older than specbit
-// keys refusing a submission for its keys and nothing else.
-func isUnknownSpecbitKey(err error) bool {
+// unknownSpecbitFields names the specbit fields, key or image, that err
+// refuses when that is all a backend older than them refuses a submission
+// for, and is nil otherwise.
+func unknownSpecbitFields(err error) map[string]bool {
 	var ae *Error
 	if !errors.As(err, &ae) || ae.Status != http.StatusBadRequest || len(ae.Issues) == 0 {
-		return false
+		return nil
 	}
+	fields := map[string]bool{}
 	for _, issue := range ae.Issues {
-		if !unknownKeyIssue.MatchString(issue) {
-			return false
+		m := unknownFieldIssue.FindStringSubmatch(issue)
+		if m == nil {
+			return nil
 		}
+		fields[m[1]] = true
 	}
-	return true
+	return fields
 }
 
 // dropSpecbitKeys removes key from every specbit in body, a submission the

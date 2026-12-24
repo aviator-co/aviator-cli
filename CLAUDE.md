@@ -42,6 +42,7 @@ cmd/aviator/        # CLI entry point + commands (one file per command)
   skill.go          # `aviator skill`   -> point an agent without the plugin at a fetched skill
   specbits.go       # `aviator specbits <list|show|submit>` (alias: specbit)
   specbits_format.go   # text rendering + `--json` structs for the specbits commands
+  specbits_images.go   # submit's `image.file` rewrite and uploads
   specbits_guidance.go # `aviator specbits guidance` -> local, no network: guidance files for the branch's changes
   version.go        # `aviator version`
   helpers.go        # parseRepo(s), parseID, readSpecFile, readPayloadFile, collectCriteria, collectBody
@@ -280,9 +281,10 @@ The CLI targets endpoints in the `mergeit` backend:
 
 - `/api/v1/verify/<n>/specbits` — for `aviator specbits`. `PUT` takes
   `{summary?, head_sha?, author: {role, model?, harness?, skills?},
-  specbits: [{key?, category, title, diagram?, body?, references?:
+  specbits: [{key?, category, title, diagram?, body?, image?, references?:
   [{type: "file", target}], pr_numbers?}]}` and replaces the session's
-  whole set (1 to 30 specbits, each with a diagram, a body, or both);
+  whole set (1 to 30 specbits, each with a diagram, a body, an image, or
+  a mix);
   earlier sets stay with the runs that started with them. It needs a user
   credential, and a credential that may not write gets 403 `forbidden`.
   `GET` takes any token. Both need Verify on the account (403
@@ -297,6 +299,22 @@ The CLI targets endpoints in the `mergeit` backend:
   server's strict models validate it, so an `id` in it is rejected. The
   server takes the list under `specbits` or the older `artifacts`. A file
   that isn't a JSON object, or has both keys, is refused locally.
+
+  A specbit's `image` is `{sha256, alt?}` or `{evidence_id, alt?}` on `PUT`
+  and `{sha256, alt, content_type, width, height}` or null on `GET`. The
+  file may write it as `{file, alt?}` (relative to the file, or the working
+  directory for stdin): the CLI hashes each distinct file, declares them in
+  one `POST /api/v1/verify/<n>/specbits/images` (`{images: [{sha256,
+  content_type, size_bytes}]}`, answering `images: [{sha256, upload_url,
+  upload_headers, already_uploaded}]`), PUTs the ones not already uploaded
+  as evidence uploads are, and sends `sha256` in place of `file`. There is
+  no confirm call; the `PUT` checks the bytes. The rewrite works on raw JSON
+  so every other key goes out as written, and it also drops `content_type`,
+  `width` and `height` from a `sha256` image so a listed set resubmits; a
+  file with neither goes out byte for byte. A backend older than images
+  (a bare 404/405 on the declare, or a 400 whose issues are all unknown
+  `image` or `key` fields) is reported as not supporting them; the image is
+  never dropped.
 
   Temporary, until self-managed backends all take `key`: when every issue in
   a 400 is an unknown `key` field, `internal/api/verify_specbits_keys.go`

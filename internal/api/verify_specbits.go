@@ -20,7 +20,7 @@ type SpecbitReference struct {
 // Specbit describes one part of how a change is built: a Mermaid diagram, a
 // markdown body, or both, with the files it's about. Key is the submitter's
 // name for it, which carries its identity from one submission to the next; nil
-// when it has none or the backend predates keys.
+// when it has none or the backend predates keys. Image is nil when it has none.
 type Specbit struct {
 	ID         int                `json:"id"`
 	Key        *string            `json:"key"`
@@ -30,6 +30,7 @@ type Specbit struct {
 	Body       *string            `json:"body"`
 	References []SpecbitReference `json:"references"`
 	PRNumbers  []int              `json:"pr_numbers"`
+	Image      *SpecbitImage      `json:"image"`
 }
 
 // SpecbitSet is one submission of a session's specbits. Author is who
@@ -55,10 +56,15 @@ type SpecbitSetResponse struct {
 // SubmitSpecbits sends body, a whole specbit set, to PUT
 // /api/v1/verify/<n>/specbits as is. The server's strict models validate it,
 // and a Go round trip would drop the unknown fields they reject. When all a
-// backend rejects is the specbits' keys, it is asked once more without them.
+// backend rejects is the specbits' keys, it is asked once more without them;
+// when it rejects their images too, it doesn't support images.
 func (c *Client) SubmitSpecbits(ctx context.Context, runbookNumber int, body []byte) (*SpecbitSetResponse, error) {
 	resp, err := c.submitSpecbits(ctx, runbookNumber, body)
-	if !isUnknownSpecbitKey(err) {
+	fields := unknownSpecbitFields(err)
+	if fields["image"] {
+		return nil, ErrSpecbitImagesUnsupported
+	}
+	if !fields["key"] {
 		return resp, err
 	}
 	body, err = dropSpecbitKeys(body)

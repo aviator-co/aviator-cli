@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"path/filepath"
 	"strings"
 
 	"emperror.dev/errors"
@@ -25,8 +26,9 @@ var specbitsCmd = &cobra.Command{
 	Short:   "Read and submit the specbits that describe how a session's change is built",
 	Long: "Specbits are the short tables, notes, and diagrams a session's review\n" +
 		"page shows in its Overview, so a reviewer can see how the change is\n" +
-		"built before reading the diff. Each one has a Mermaid diagram, a\n" +
-		"markdown body, or both, plus the files it's about.\n" +
+		"built before reading the diff. Each one has a Mermaid diagram or an\n" +
+		"image, a markdown body, or one of the two with a body, plus the files\n" +
+		"it's about.\n" +
 		"\n" +
 		"list and show read the current set, and show takes the id list prints.\n" +
 		"submit replaces the whole set from a JSON file. To change one specbit,\n" +
@@ -145,6 +147,7 @@ var specbitsSubmitCmd = &cobra.Command{
 		"      \"category\": \"Behavior\", \"title\": \"Webhook signature gate\",\n" +
 		"      \"diagram\": \"flowchart LR\\n  hook[Webhook] --> gate[Verify signature]:::new\\n  gate --> queue[Queue]:::changed\",\n" +
 		"      \"body\": \"Requests with a bad signature get a 401 and never reach the queue.\",\n" +
+		"      \"image\": {\"file\": \"shots/401.png\", \"alt\": \"The 401 a bad signature gets\"},\n" +
 		"      \"references\": [{\"type\": \"file\", \"target\": \"src/webhooks/gate.py:40-48\"}],\n" +
 		"      \"pr_numbers\": [123]}\n" +
 		"   ]}\n" +
@@ -162,11 +165,11 @@ var specbitsSubmitCmd = &cobra.Command{
 		"id the server gives each specbit.\n" +
 		"\n" +
 		"Each specbit needs a category (at most 100 characters), a title (at\n" +
-		"most 200), and at least one of diagram and body. category, title, and\n" +
-		"summary are trimmed, and a blank diagram or body counts as none. Errors\n" +
-		"name an entry by its position in the list and its title, and call the\n" +
-		"list specbits. An older server may still call an entry an artifact and\n" +
-		"the list artifacts.\n" +
+		"most 200), and at least one of diagram, body, and image. category,\n" +
+		"title, and summary are trimmed, and a blank diagram or body counts as\n" +
+		"none. Errors name an entry by its position in the list and its title,\n" +
+		"and call the list specbits. An older server may still call an entry\n" +
+		"an artifact and the list artifacts.\n" +
 		"\n" +
 		"  key         optional, up to 100 characters, unique in the file: your\n" +
 		"              own name for the specbit. Keep it the same on every\n" +
@@ -178,6 +181,15 @@ var specbitsSubmitCmd = &cobra.Command{
 		"              classes :::new, :::changed, and :::removed are\n" +
 		"              highlighted on the review page.\n" +
 		"  body        markdown, up to 20000 characters.\n" +
+		"  image       optional, one picture: {\"file\": path} uploads a png, jpg,\n" +
+		"              or webp file (a path relative to this file, or to the\n" +
+		"              working directory with -), {\"sha256\": ...} names one\n" +
+		"              uploaded before, and {\"evidence_id\": ...} names a\n" +
+		"              screenshot aviator scenarios lists. Give exactly one,\n" +
+		"              plus alt, optional text up to 500 characters saying\n" +
+		"              what it shows. A file can be at most 7 MiB and 8000\n" +
+		"              pixels a side; one the server already has isn't sent\n" +
+		"              again. A server older than images refuses the set.\n" +
 		"  references  optional, up to 50 files the specbit is about, each\n" +
 		"              {\"type\": \"file\", \"target\": ...} where target is path,\n" +
 		"              path:40, or path:40-48: at most 500 characters, no\n" +
@@ -196,7 +208,8 @@ var specbitsSubmitCmd = &cobra.Command{
 		"verification runs that started with them. To change one specbit, take\n" +
 		"the specbit_set from aviator specbits list <id> --json, drop its id\n" +
 		"and created_at and every specbit's id, keep every key, edit it, and\n" +
-		"submit the result.\n" +
+		"submit the result. An image's content_type, width, and height are\n" +
+		"dropped on submit, so an image list prints goes back as it was.\n" +
 		"Replace its author with your own and its head_sha with the commit you\n" +
 		"wrote against, or drop head_sha so links follow the run's commit.\n" +
 		"Every submit gives each specbit a new id. Needs a user access token\n" +
@@ -215,9 +228,24 @@ var specbitsSubmitCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
+		baseDir := "."
+		if specbitsSubmitFlags.File != "-" {
+			baseDir = filepath.Dir(specbitsSubmitFlags.File)
+		}
+		body, images, err := prepareSpecbitImages(body, baseDir)
+		if err != nil {
+			return err
+		}
 		client, err := api.NewClient()
 		if err != nil {
 			return err
+		}
+		var uploaded, existing int
+		if len(images) > 0 {
+			uploaded, existing, err = uploadSpecbitImages(cmd.Context(), client, runbookNumber, images)
+			if err != nil {
+				return specbitsError(err)
+			}
 		}
 		resp, err := client.SubmitSpecbits(cmd.Context(), runbookNumber, body)
 		if err != nil {
@@ -227,7 +255,10 @@ var specbitsSubmitCmd = &cobra.Command{
 			fmt.Fprintf(cmd.ErrOrStderr(), "%s\n", colors.Faint(keysDroppedNote))
 		}
 		if specbitsFlags.JSON {
-			return printJSON(newSpecbitSetResponseJSON(runbookNumber, resp.SpecbitSet))
+			return printJSON(specbitSubmitJSON{
+				specbitSetResponseJSON: newSpecbitSetResponseJSON(runbookNumber, resp.SpecbitSet),
+				Images:                 specbitImageCountsJSON{Uploaded: uploaded, AlreadyUploaded: existing},
+			})
 		}
 		count := 0
 		if resp.SpecbitSet != nil {
@@ -235,6 +266,9 @@ var specbitsSubmitCmd = &cobra.Command{
 		}
 		fmt.Printf("%s %s: %s submitted\n", colors.Success("✓"),
 			formatRunbookID(runbookNumber), english.Plural(count, "specbit", ""))
+		if len(images) > 0 {
+			fmt.Printf("  %s uploaded, %d already uploaded\n", english.Plural(uploaded, "image", ""), existing)
+		}
 		return nil
 	},
 }
