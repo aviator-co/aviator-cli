@@ -66,7 +66,7 @@ func powershellCallback(agent, subcommand string) string {
 	call := "aviator hooks " + subcommand + " --agent=" + agent
 	guard := "if (Get-Command aviator -ErrorAction SilentlyContinue) { "
 	if subcommand == "session-start" {
-		return guard + call + " } else { " + psQuote(missingCLIPayload()) + " }"
+		return guard + "$input | " + call + " } else { " + psQuote(missingCLIPayload()) + " }"
 	}
 	return guard + "$input | " + call + " }; exit 0"
 }
@@ -341,6 +341,18 @@ func (l hookLayout) entryPointer(h ourHook) string {
 // ourHooks walks the whole hooks section rather than the layout's events, so a
 // hook left behind by a version that installed somewhere we no longer do is
 // still found.
+func (l hookLayout) installedIn(path string) bool {
+	if path == "" {
+		return false
+	}
+	_, events, err := readSettings(path)
+	if err != nil {
+		return false
+	}
+	found, err := l.ourHooks(events)
+	return err == nil && len(found) > 0
+}
+
 func (l hookLayout) ourHooks(events map[string]json.RawMessage) ([]ourHook, error) {
 	names := make([]string, 0, len(events))
 	for name := range events {

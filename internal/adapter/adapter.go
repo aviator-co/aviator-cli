@@ -36,10 +36,11 @@ type Adapter interface {
 	// Uninstall removes only our hook entry, leaving other config intact.
 	Uninstall(scope Scope, repoRoot string) (Change, error)
 	// EmitSessionStart writes the standing instruction, tailored to how this
-	// agent gets /verify-submit, asks for a sign-in when signedIn is false,
+	// agent gets /verify-submit and to whether the repo has our hooks, asks
+	// for a sign-in when signedIn is false,
 	// and passes on updateNotice's result when it isn't empty. updateNotice is
 	// called only when the agent writes anything, since calling it uses it up.
-	EmitSessionStart(stdout io.Writer, signedIn bool, updateNotice func() string) error
+	EmitSessionStart(stdout io.Writer, repoHooked, signedIn bool, updateNotice func() string) error
 	// EmitPostToolUse reads a native hook payload from stdin and writes the
 	// native response to stdout when the call lands a commit.
 	EmitPostToolUse(stdin io.Reader, stdout io.Writer) error
@@ -75,4 +76,18 @@ func Detected() []Adapter {
 		}
 	}
 	return out
+}
+
+// RepoHooked reports whether the repo itself has our hooks, for any agent.
+func RepoHooked(repoRoot string) bool {
+	for _, a := range registry {
+		layout := cursorLayout
+		if a.ID() != cursorID {
+			layout = settingsLayout(a.ID(), false)
+		}
+		if layout.installedIn(a.HookFile(ScopeTeam, repoRoot)) || layout.installedIn(a.HookFile(ScopeLocal, repoRoot)) {
+			return true
+		}
+	}
+	return false
 }

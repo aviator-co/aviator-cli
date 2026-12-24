@@ -5,8 +5,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "if command -v aviator >/dev/null 2>&1; then aviator hooks session-start --agent=codex; else echo '{\"hookSpecificOutput\":{\"additionalContext\":\"This repository uses Aviator Verify, but the aviator CLI isn'\\''t installed, so this session can'\\''t submit anything to it. Tell the user to install it as https://docs.aviator.co/verify/setting-up-your-machine describes, then sign in with `aviator login`.\",\"hookEventName\":\"SessionStart\"}}'; fi",
-            "commandWindows": "if (Get-Command aviator -ErrorAction SilentlyContinue) { aviator hooks session-start --agent=codex } else { '{\"hookSpecificOutput\":{\"additionalContext\":\"This repository uses Aviator Verify, but the aviator CLI isn''t installed, so this session can''t submit anything to it. Tell the user to install it as https://docs.aviator.co/verify/setting-up-your-machine describes, then sign in with `aviator login`.\",\"hookEventName\":\"SessionStart\"}}' }"
+            "command": "if command -v aviator >/dev/null 2>&1; then aviator hooks session-start --agent=codex; else echo '{\"hookSpecificOutput\":{\"additionalContext\":\"Aviator Verify'\\''s hooks are set up here, but the aviator CLI isn'\\''t installed, so this session can'\\''t submit anything to it. Tell the user to install it as https://docs.aviator.co/verify/setting-up-your-machine describes, then sign in with `aviator login`.\",\"hookEventName\":\"SessionStart\"}}'; fi",
+            "commandWindows": "if (Get-Command aviator -ErrorAction SilentlyContinue) { $input | aviator hooks session-start --agent=codex } else { '{\"hookSpecificOutput\":{\"additionalContext\":\"Aviator Verify''s hooks are set up here, but the aviator CLI isn''t installed, so this session can''t submit anything to it. Tell the user to install it as https://docs.aviator.co/verify/setting-up-your-machine describes, then sign in with `aviator login`.\",\"hookEventName\":\"SessionStart\"}}' }"
           }
         ]
       }

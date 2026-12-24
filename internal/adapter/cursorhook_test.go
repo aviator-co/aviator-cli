@@ -255,7 +255,7 @@ func TestClaudeHooksDeferToCursorsOwn(t *testing.T) {
 	claude := Find("claude")
 	sessionStart := func() string {
 		var out bytes.Buffer
-		if err := claude.EmitSessionStart(&out, true, noNotice); err != nil {
+		if err := claude.EmitSessionStart(&out, true, true, noNotice); err != nil {
 			t.Fatal(err)
 		}
 		return out.String()
@@ -284,7 +284,7 @@ func TestClaudeHooksDeferToCursorsOwn(t *testing.T) {
 		t.Error("deferring session start used up the update notice Cursor's own hook needs")
 		return ""
 	}
-	if err := claude.EmitSessionStart(io.Discard, true, usedNotice); err != nil {
+	if err := claude.EmitSessionStart(io.Discard, true, true, usedNotice); err != nil {
 		t.Fatal(err)
 	}
 	if got := commit(); got != "" {
