@@ -22,7 +22,8 @@ var decisionsCmd = &cobra.Command{
 		"session's pull request. Each one has a comment thread and is either open\n" +
 		"or settled with an outcome.\n" +
 		"\n" +
-		"list and show read them. apply records a JSON batch that creates,\n" +
+		"list and show read a session's decisions, and search finds them across\n" +
+		"every session in your account. apply records a JSON batch that creates,\n" +
 		"changes, settles, reopens, and comments on decisions in one request, so\n" +
 		"either all of it is recorded or none of it is.",
 }

@@ -93,3 +93,32 @@ func TestApplyDecisions(t *testing.T) {
 		t.Errorf("request =\n%s\nwant\n%s", (*got)[0], want)
 	}
 }
+
+func TestSearchDecisions(t *testing.T) {
+	srv, got := recordRequests(t, `{"decisions":[{"id":7,"runbook_number":12,"status":"open","comment_count":3}],`+
+		`"page":1,"per_page":20,"has_more":false,"history_days":90}`)
+	resp, err := newTestClient(srv).SearchDecisions(context.Background(), SearchDecisionsParams{
+		Query: "retry backoff", Repos: []string{"acme/web", "acme/api"}, Types: []string{"risk"},
+		Status: "open", ActiveAfter: "2026-12-01T00:00:00Z", Page: 2, PerPage: 5,
+	})
+	if err != nil || len(resp.Decisions) != 1 || resp.Decisions[0].RunbookNumber != 12 ||
+		resp.HistoryDays == nil || *resp.HistoryDays != 90 {
+		t.Fatalf("resp = %+v, err = %v", resp, err)
+	}
+	want := "GET /api/v1/verify/decisions?active_after=2026-12-01T00%3A00%3A00Z&page=2&per_page=5" +
+		"&query=retry+backoff&repo=acme%2Fweb%2Cacme%2Fapi&status=open&type=risk "
+	if (*got)[0] != want {
+		t.Errorf("request = %q, want %q", (*got)[0], want)
+	}
+
+	// Left-out params leave the defaults to the server, and an unlimited
+	// history comes back null.
+	srv, got = recordRequests(t, `{"decisions":[],"page":1,"per_page":20,"has_more":false,"history_days":null}`)
+	resp, err = newTestClient(srv).SearchDecisions(context.Background(), SearchDecisionsParams{})
+	if err != nil || resp.HistoryDays != nil {
+		t.Fatalf("resp = %+v, err = %v", resp, err)
+	}
+	if want := "GET /api/v1/verify/decisions "; (*got)[0] != want {
+		t.Errorf("request = %q, want %q", (*got)[0], want)
+	}
+}

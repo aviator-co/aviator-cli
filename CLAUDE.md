@@ -34,6 +34,7 @@ cmd/aviator/        # CLI entry point + commands (one file per command)
   invariants_insights.go        # `aviator invariants <insights|show|reviews|waivers>` and insights' `--since` parsing
   invariants_insights_format.go # text rendering + `--json` structs for the analytics commands
   decisions.go      # `aviator decisions <list|show|apply>`
+  decisions_search.go  # `aviator decisions search` -> account-wide search, text + `--json`
   decisions_format.go  # text rendering for the decisions commands
   comments.go       # `aviator comments <list|show>` + commentsError
   comments_apply.go # `aviator comments apply` -> POST batch, per-item results
@@ -268,6 +269,20 @@ The CLI targets endpoints in the `mergeit` backend:
   it. Anyone can settle, reopen, or comment; only the raiser can change type,
   title, summary, or anchor. `aviator decisions apply` sends its file as the
   body unchanged and the server's strict models validate it.
+
+- `GET /api/v1/verify/decisions` — for `aviator decisions search`. The whole
+  account's decisions, any token, paged like the per-session list with
+  `has_more`, each with `comment_count` and its `runbook_number`, plus
+  `history_days` (how far back the plan's decision history reaches, null when
+  unlimited). Without `query` they come most recently changed first; with it
+  (blank is a 400 `invalid-input`) best match in meaning first, leaving out
+  poor matches. Filters, ANDed, lists comma-separated and ORed: `repo`
+  (`org/name`), `raised_by` (emails), `raised_by_team` and `owner_team`
+  (`org/slug`), `type`, `outcome`, `status=open|settled` (`open` ORs with
+  `outcome`), `active_after`/`active_before` (ISO-8601, `--since`/`--before`),
+  `path_prefix` (`--path`; matches a decision's anchor or any file its PR
+  changed, so results can have no anchor). In `--json` each decision carries
+  `session_id` (`r/N`) and `repo`.
 
 - `/api/v1/verify/<n>/comments` — for `aviator comments`. Comment ids are strings,
   `av_<n>` (written in Aviator) or `gh_<n>` (copied from GitHub); a thread goes by its first
