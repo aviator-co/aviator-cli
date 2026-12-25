@@ -36,8 +36,9 @@ type hookEvent struct {
 }
 
 type cmdHook struct {
-	Type    string `json:"type"`
-	Command string `json:"command"`
+	Type           string `json:"type"`
+	Command        string `json:"command"`
+	CommandWindows string `json:"commandWindows,omitempty"`
 }
 
 type matcherGroup struct {
@@ -54,17 +55,32 @@ func callbackCommand(agent, subcommand string) string {
 	call := "aviator hooks " + subcommand + " --agent=" + agent
 	if subcommand == "session-start" {
 		return "if command -v aviator >/dev/null 2>&1; then " + call +
-			"; else " + missingCLIFallback() + "; fi"
+			"; else echo " + shellQuote(missingCLIPayload()) + "; fi"
 	}
 	return "command -v aviator >/dev/null 2>&1 && " + call + " || true"
 }
 
-// missingCLIFallback prints the payload the session-start callback would have
+// powershellCallback is callbackCommand for PowerShell, down to Windows
+// PowerShell 5.1, which has no && or ||. Piping $input hands the hook's stdin on.
+func powershellCallback(agent, subcommand string) string {
+	call := "aviator hooks " + subcommand + " --agent=" + agent
+	guard := "if (Get-Command aviator -ErrorAction SilentlyContinue) { "
+	if subcommand == "session-start" {
+		return guard + "$input | " + call + " } else { " + psQuote(missingCLIPayload()) + " }"
+	}
+	return guard + "$input | " + call + " }; exit 0"
+}
+
+// missingCLIPayload is the payload the session-start callback would have
 // printed, which is the one thing a missing CLI cannot report about itself.
-func missingCLIFallback() string {
+func missingCLIPayload() string {
 	var buf bytes.Buffer
 	_ = emitContext(&buf, sessionStartEvent, missingCLIText)
-	return "echo " + shellQuote(strings.TrimSpace(buf.String()))
+	return strings.TrimSpace(buf.String())
+}
+
+func psQuote(s string) string {
+	return "'" + strings.ReplaceAll(s, "'", "''") + "'"
 }
 
 // shellQuote wraps s for a POSIX shell, closing and reopening the quoted string
@@ -103,11 +119,12 @@ func isAgentIDChar(b byte) bool {
 		(b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9')
 }
 
-func desiredGroup(ev hookEvent, agentID string) matcherGroup {
-	return matcherGroup{
-		Matcher: ev.matcher,
-		Hooks:   []cmdHook{{Type: "command", Command: callbackCommand(agentID, ev.subcommand)}},
+func desiredGroup(ev hookEvent, agentID string, windows bool) matcherGroup {
+	h := cmdHook{Type: "command", Command: callbackCommand(agentID, ev.subcommand)}
+	if windows {
+		h.CommandWindows = powershellCallback(agentID, ev.subcommand)
 	}
+	return matcherGroup{Matcher: ev.matcher, Hooks: []cmdHook{h}}
 }
 
 // marshalNoHTML keeps shell operators (>, &, |) readable instead of escaped.
@@ -131,33 +148,32 @@ type hookLayout struct {
 	// entry is what install appends for ev: a matcher group, or a flat entry.
 	entry   func(ev hookEvent) any
 	command func(ev hookEvent) string
+	// windowsCommand is the Windows-only override Codex reads, nil for agents without one.
+	windowsCommand func(ev hookEvent) string
 }
 
-func settingsLayout(agentID string) hookLayout {
-	return hookLayout{
+func settingsLayout(agentID string, windows bool) hookLayout {
+	l := hookLayout{
 		agentID: agentID,
 		events:  hookEvents,
-		entry:   func(ev hookEvent) any { return desiredGroup(ev, agentID) },
+		entry:   func(ev hookEvent) any { return desiredGroup(ev, agentID, windows) },
 		command: func(ev hookEvent) string { return callbackCommand(agentID, ev.subcommand) },
 	}
+	if windows {
+		l.windowsCommand = func(ev hookEvent) string { return powershellCallback(agentID, ev.subcommand) }
+	}
+	return l
 }
 
 type ourHook struct {
 	event string
 	// group is the entry's index under the event, and idx its index in that
 	// group's hooks, or -1 for a flat entry.
-	group, idx int
-	matcher    string
-	subcommand string
-	command    string
-}
-
-func installSettingsHook(path, agentID string) (Change, error) {
-	return settingsLayout(agentID).install(path)
-}
-
-func uninstallSettingsHook(path, agentID string) (Change, error) {
-	return settingsLayout(agentID).uninstall(path)
+	group, idx     int
+	matcher        string
+	subcommand     string
+	command        string
+	commandWindows string
 }
 
 // install mends the entries of ours already in place, drops every other entry
@@ -285,6 +301,20 @@ func (l hookLayout) mend(doc *hujson.Value, h ourHook, ev hookEvent) (bool, erro
 		}
 		edited = true
 	}
+	if l.windowsCommand != nil {
+		if want := l.windowsCommand(ev); h.commandWindows != want {
+			var err error
+			if doc.Find(entry+"/commandWindows") == nil {
+				err = insert(doc, entry, "commandWindows", want)
+			} else {
+				err = patch(doc, patchOp{Op: "replace", Path: entry + "/commandWindows", Value: want})
+			}
+			if err != nil {
+				return false, err
+			}
+			edited = true
+		}
+	}
 	if l.flat && h.matcher != ev.matcher {
 		op := patchOp{Op: "replace", Path: entry + "/matcher", Value: ev.matcher}
 		switch {
@@ -311,6 +341,18 @@ func (l hookLayout) entryPointer(h ourHook) string {
 // ourHooks walks the whole hooks section rather than the layout's events, so a
 // hook left behind by a version that installed somewhere we no longer do is
 // still found.
+func (l hookLayout) installedIn(path string) bool {
+	if path == "" {
+		return false
+	}
+	_, events, err := readSettings(path)
+	if err != nil {
+		return false
+	}
+	found, err := l.ourHooks(events)
+	return err == nil && len(found) > 0
+}
+
 func (l hookLayout) ourHooks(events map[string]json.RawMessage) ([]ourHook, error) {
 	names := make([]string, 0, len(events))
 	for name := range events {
@@ -373,6 +415,7 @@ func (l hookLayout) scanEvent(events map[string]json.RawMessage, name string) ([
 			found = append(found, ourHook{
 				event: name, group: gi, idx: hi,
 				matcher: groupMatcher(group), subcommand: sub, command: h.Command,
+				commandWindows: h.CommandWindows,
 			})
 		}
 	}

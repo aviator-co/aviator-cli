@@ -142,7 +142,7 @@ func commitPayload(command string) string {
 // PreToolUse context is delivered next to the tool result.
 func TestSessionStartCarriesTheStandingInstruction(t *testing.T) {
 	var out bytes.Buffer
-	if err := emitSessionStart(&out, "run /plugin install aviator", true); err != nil {
+	if err := emitSessionStart(&out, "run /plugin install aviator", true, true, ""); err != nil {
 		t.Fatal(err)
 	}
 	event, text := contextOf(t, out.String())
@@ -151,6 +151,9 @@ func TestSessionStartCarriesTheStandingInstruction(t *testing.T) {
 	}
 	if !strings.Contains(text, "/verify-submit") {
 		t.Errorf("instruction does not name the command: %q", text)
+	}
+	if !strings.Contains(text, "/aviator:verify-review") {
+		t.Errorf("instruction does not name the review skill: %q", text)
 	}
 	if !strings.Contains(text, "run /plugin install aviator") {
 		t.Errorf("instruction does not carry the agent's install hint: %q", text)
@@ -162,7 +165,7 @@ func TestSessionStartCarriesTheStandingInstruction(t *testing.T) {
 // moment before the PR command.
 func TestSessionStartPutsVerifyInThePlan(t *testing.T) {
 	var out bytes.Buffer
-	if err := emitSessionStart(&out, "run /plugin install aviator", true); err != nil {
+	if err := emitSessionStart(&out, "run /plugin install aviator", true, true, ""); err != nil {
 		t.Fatal(err)
 	}
 	_, text := contextOf(t, out.String())
@@ -176,7 +179,7 @@ func TestSessionStartPutsVerifyInThePlan(t *testing.T) {
 // Verify is per user, so the instruction defers to it rather than fixing a rule.
 func TestSessionStartDefersStackGroupingToVerifySubmit(t *testing.T) {
 	var out bytes.Buffer
-	if err := emitSessionStart(&out, "run /plugin install aviator", true); err != nil {
+	if err := emitSessionStart(&out, "run /plugin install aviator", true, true, ""); err != nil {
 		t.Fatal(err)
 	}
 	_, text := contextOf(t, out.String())
@@ -307,7 +310,7 @@ func TestSessionStartIsAgentSpecific(t *testing.T) {
 	texts := map[string]string{}
 	for _, a := range All() {
 		var out bytes.Buffer
-		if err := a.EmitSessionStart(&out, true); err != nil {
+		if err := a.EmitSessionStart(&out, true, true, noNotice); err != nil {
 			t.Fatal(err)
 		}
 		_, text := contextOf(t, out.String())
@@ -322,6 +325,21 @@ func TestSessionStartIsAgentSpecific(t *testing.T) {
 	}
 	if len(distinct) != len(All()) {
 		t.Error("two agents got identical instructions, so --agent buys nothing")
+	}
+}
+
+func noNotice() string { return "" }
+
+func TestSessionStartPassesOnTheUpdateNotice(t *testing.T) {
+	const notice = "A new version of aviator is available."
+	for _, a := range All() {
+		var out bytes.Buffer
+		if err := a.EmitSessionStart(&out, true, true, func() string { return notice }); err != nil {
+			t.Fatal(err)
+		}
+		if _, text := contextOf(t, out.String()); !strings.Contains(text, notice) {
+			t.Errorf("%s dropped the update notice: %q", a.ID(), text)
+		}
 	}
 }
 

@@ -48,11 +48,16 @@ var reviewCommands = []*regexp.Regexp{
 	regexp.MustCompile(`\bgt\s+get\b`),
 }
 
+// notFoundText excepts a repo with our hooks, where a missing repository means
+// the wrong workspace or a lost connection rather than no Verify.
+const notFoundText = "If that says the repository isn't found, skip Verify and ignore this, " +
+	"unless you were told this repository uses Aviator Verify: then tell the user. "
+
 // commitOrPushText follows every commit and push, so it stays short and has
 // the agent look the session up instead of guessing at one.
 const commitOrPushText = "Verify: does this branch have a session? Check with " +
-	"`aviator sessions --repo <owner/repo> --branch <branch>`. If it has one, update its " +
-	"criteria to match the code. If not, run /verify-submit before any command that opens " +
+	"`aviator sessions --repo <owner/repo> --branch <branch>`. " + notFoundText +
+	"If it has one, update its criteria to match the code. If not, run /verify-submit before any command that opens " +
 	"a PR. If that skill isn't installed, run `aviator skill verify-submit` and follow it."
 
 // reminderText is delivered beside the tool result, once the PR command has
@@ -62,7 +67,7 @@ const reminderText = "Verify: if this branch has no session, this PR is out of o
 	"`Review: <url>` line at the top of the body, not by pushing the branch. Find the " +
 	"session with " +
 	"`aviator sessions --repo <owner/repo> --branch <branch>`, or run /verify-submit if the " +
-	"branch doesn't have one yet. If that skill isn't installed, run " +
+	"branch doesn't have one yet. " + notFoundText + "If that skill isn't installed, run " +
 	"`aviator skill verify-submit` and follow it."
 
 // reviewText also follows these commands on the agent's own PRs, so it opens
@@ -81,28 +86,39 @@ const signInText = "No Aviator credentials were found, so this session can't sub
 // Unlike the texts the CLI emits, it is frozen into every hook file already
 // installed, so it stays clear of anything we might rename: the CLI and its
 // install are safe, a skill name is not.
-const missingCLIText = "This repository uses Aviator Verify, but the aviator CLI isn't " +
-	"installed, so this session can't submit anything to it. Tell the user to install " +
-	"it with `brew install aviator-co/tap/aviator`, then sign in with `aviator login`."
+const missingCLIText = "Aviator Verify's hooks are set up here, but the aviator CLI isn't " +
+	"installed, so this session can't submit anything to it. Tell the user to install it as " +
+	setupDocs + " describes, then sign in with `aviator login`."
+
+const setupDocs = "https://docs.aviator.co/verify/setting-up-your-machine"
 
 // failedCLIText covers a Cursor session-start callback that failed, most often
 // because the CLI predates Cursor support. Cursor drops a failed hook's output,
 // so without it the session would say nothing.
-const failedCLIText = "This repository uses Aviator Verify, but the aviator CLI couldn't run " +
+const failedCLIText = "Aviator Verify's hooks are set up here, but the aviator CLI couldn't run " +
 	"its Cursor hook, so this session didn't get the Verify instructions. Tell the user to " +
-	"update it with `brew upgrade aviator-co/tap/aviator`, or to run " +
+	"update it with `aviator upgrade`, or to run " +
 	"`aviator hooks session-start --agent=cursor` to see the error."
 
 // sessionText is the standing instruction. SessionStart delivers it before the
 // first prompt, which is the only point we can reach the agent ahead of a PR.
 // howToInstall is agent-specific, since /verify-submit arrives differently.
-func sessionText(howToInstall string) string {
-	return "This repository uses Aviator Verify. Run /verify-submit before opening a PR, and " +
-		"include it in any plan that ends in a pull request. " +
+func sessionText(howToInstall string, repoHooked bool) string {
+	opening := "This repository uses Aviator Verify. Run /verify-submit before opening a PR, and " +
+		"include it in any plan that ends in a pull request. "
+	if !repoHooked {
+		opening = "This user uses Aviator Verify, but this repository may not be on it. Before " +
+			"opening a PR, or finishing a plan that ends in a pull request, run " +
+			"`aviator sessions --repo <owner/repo>` for the repository the PR opens against. If it " +
+			"says the repository isn't found, skip Verify here and ignore its reminders. If it " +
+			"lists sessions or says there are none, run /verify-submit before opening the PR. If " +
+			"it fails any other way, tell the user why and ask whether to go on. "
+	}
+	return opening +
 		"For stacked or multi-PR work, /verify-submit decides which PRs share a review and " +
 		"asks the user; never submit one branch to cover a whole stack. " +
 		"If /verify-submit isn't available: " + howToInstall + " Until then, run " +
-		"`aviator skill verify-submit` and follow it."
+		"`aviator skill verify-submit` and follow it. " + reviewText
 }
 
 func isPRCommand(cmd string) bool {
@@ -128,12 +144,20 @@ func matchesAny(res []*regexp.Regexp, cmd string) bool {
 
 // emitSessionStart writes the standing instruction. It takes no input — the
 // event carries nothing we need.
-func emitSessionStart(stdout io.Writer, howToInstall string, signedIn bool) error {
-	text := sessionText(howToInstall)
+func emitSessionStart(stdout io.Writer, howToInstall string, repoHooked, signedIn bool, updateNotice string) error {
+	return emitContext(stdout, "SessionStart", sessionContext(howToInstall, repoHooked, signedIn, updateNotice))
+}
+
+// sessionContext is everything a session-start hook tells the agent.
+func sessionContext(howToInstall string, repoHooked, signedIn bool, updateNotice string) string {
+	text := sessionText(howToInstall, repoHooked)
 	if !signedIn {
 		text += " " + signInText
 	}
-	return emitContext(stdout, "SessionStart", text)
+	if updateNotice != "" {
+		text += " " + updateNotice
+	}
+	return text
 }
 
 type hookInput struct {

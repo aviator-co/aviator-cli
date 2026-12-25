@@ -20,7 +20,7 @@ func TestListSessions(t *testing.T) {
 				"intent": "Gate the banner behind the beta flag",
 				"created_at": "2026-08-25T15:11:10Z",
 				"runbook_version": 3,
-				"pull_requests": [{"number": 1201, "url": "https://github.com/acme/web/pull/1201", "step_numbers": []}]
+				"pull_requests": [{"number": 1201, "url": "https://github.com/acme/web/pull/1201"}]
 			},
 			{
 				"runbook_number": 41,

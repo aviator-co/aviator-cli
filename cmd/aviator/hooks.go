@@ -1,13 +1,18 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
+	"io"
+	"os"
 
 	"emperror.dev/errors"
 	"github.com/aviator-co/aviator-cli/internal/adapter"
 	"github.com/aviator-co/aviator-cli/internal/api"
 	"github.com/aviator-co/aviator-cli/internal/git"
+	"github.com/aviator-co/aviator-cli/internal/update"
 	"github.com/aviator-co/aviator-cli/internal/utils/colors"
+	"github.com/mattn/go-isatty"
 	"github.com/spf13/cobra"
 )
 
@@ -41,7 +46,16 @@ var hooksSessionStartCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		return a.EmitSessionStart(cmd.OutOrStdout(), api.HasCredentials())
+		payload, err := hookPayload(cmd)
+		if err != nil {
+			return err
+		}
+		if !adapter.FirstToSpeak(a.ID(), cmd.Name(), payload) {
+			return nil
+		}
+		root, err := git.RepoRoot(cmd.Context())
+		return a.EmitSessionStart(cmd.OutOrStdout(), err == nil && adapter.RepoHooked(root),
+			api.HasCredentials(), update.SessionNotice)
 	},
 }
 
@@ -56,7 +70,7 @@ var hooksPostToolUseCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		return a.EmitPostToolUse(cmd.InOrStdin(), cmd.OutOrStdout())
+		return remindOnce(cmd, a, a.EmitPostToolUse)
 	},
 }
 
@@ -71,8 +85,32 @@ var hooksPreToolUseCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		return a.EmitPreToolUse(cmd.InOrStdin(), cmd.OutOrStdout())
+		return remindOnce(cmd, a, a.EmitPreToolUse)
 	},
+}
+
+// hookPayload is empty in a terminal, where someone is running the hook by hand.
+func hookPayload(cmd *cobra.Command) ([]byte, error) {
+	if f, ok := cmd.InOrStdin().(*os.File); ok && isatty.IsTerminal(f.Fd()) {
+		return nil, nil
+	}
+	return io.ReadAll(cmd.InOrStdin())
+}
+
+func remindOnce(cmd *cobra.Command, a adapter.Adapter, emit func(io.Reader, io.Writer) error) error {
+	payload, err := hookPayload(cmd)
+	if err != nil {
+		return err
+	}
+	var out bytes.Buffer
+	if err := emit(bytes.NewReader(payload), &out); err != nil {
+		return err
+	}
+	if out.Len() == 0 || !adapter.FirstToSpeak(a.ID(), cmd.Name(), payload) {
+		return nil
+	}
+	_, err = out.WriteTo(cmd.OutOrStdout())
+	return err
 }
 
 // hooksInstallCmd is `aviator init` without the questions.

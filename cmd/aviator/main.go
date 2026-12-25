@@ -22,7 +22,8 @@ var rootFlags struct {
 
 var rootCmd = &cobra.Command{
 	Use:     "aviator",
-	Short:   "Aviator CLI — submit verifications and create runbooks",
+	Short:   "Aviator CLI — submit and manage verifications",
+	Long:    "Aviator CLI — submit and manage verifications\n\nGet started: aviator init",
 	Version: config.Version,
 
 	// We handle error and usage printing ourselves.
@@ -52,7 +53,6 @@ func init() {
 		logoutCmd,
 		verifyCmd,
 		cancelCmd,
-		runbookCmd,
 		showCmd,
 		sessionsCmd,
 		resultsCmd,
@@ -65,6 +65,8 @@ func init() {
 		hooksCmd,
 		initCmd,
 		skillCmd,
+		upgradeCmd,
+		onboardCmd,
 		versionCmd,
 	)
 }
@@ -94,7 +96,7 @@ func run() int {
 	return 0
 }
 
-// printUpdateNotice waits briefly so a once-a-day cache miss can still land before the process exits.
+// printUpdateNotice waits briefly so a cache miss can still land before the process exits.
 func printUpdateNotice(notices <-chan string) {
 	select {
 	case notice := <-notices:

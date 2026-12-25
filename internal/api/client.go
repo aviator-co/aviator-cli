@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"runtime"
 	"strings"
 	"time"
 
@@ -16,6 +17,8 @@ import (
 	"github.com/aviator-co/aviator-cli/internal/auth"
 	"github.com/aviator-co/aviator-cli/internal/config"
 )
+
+var userAgent = fmt.Sprintf("aviator-cli/%s (%s/%s)", config.Version, runtime.GOOS, runtime.GOARCH)
 
 // Client talks to the Aviator REST API.
 type Client struct {
@@ -186,6 +189,7 @@ func (c *Client) send(
 		req.Header.Set("Content-Type", "application/json")
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("User-Agent", userAgent)
 
 	resp, err := hc.Do(req)
 	if err != nil {

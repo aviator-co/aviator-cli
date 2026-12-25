@@ -31,7 +31,7 @@ var skillCmd = &cobra.Command{
 		fmt.Printf("The Aviator %s skill is at %s. Read that file in full and follow it as an "+
 			"installed skill; its relative links resolve from %s, and $ARGUMENTS in it "+
 			"stands for the user's request. Where it names another Aviator skill, such as "+
-			"/aviator:decisions or the verify-evidence skill, get it with `aviator skill <name>`.\n",
+			"/aviator:decisions or the verify-review skill, get it with `aviator skill <name>`.\n",
 			name, filepath.Join(skill.Dir, "SKILL.md"), skill.Dir)
 		return nil
 	},

@@ -4,9 +4,9 @@ Guidance for Claude Code when working in this repository.
 
 ## Overview
 
-`aviator` is Aviator's command-line tool for submitting verifications and
-creating runbooks against the Aviator **REST API**. It is a Go (Cobra) CLI that
-deliberately mirrors the structure and conventions of the `av` CLI
+`aviator` is Aviator's command-line tool for submitting verifications against
+the Aviator **REST API**. It is a Go (Cobra) CLI that deliberately mirrors the
+structure and conventions of the `av` CLI
 (`github.com/aviator-co/av`) — but talks REST, not GraphQL.
 
 Module: `github.com/aviator-co/aviator-cli` · Go 1.26.
@@ -20,10 +20,9 @@ cmd/aviator/        # CLI entry point + commands (one file per command)
   logout.go         # `aviator logout`  -> drop the stored session
   verify.go         # `aviator verify`  -> POST /api/v1/verify
   verify_stack.go   # `aviator verify <add|ready|remove>` (hidden, stacked Verify)
-  runbook.go        # `aviator runbook` -> POST /api/v1/runbook
-  show.go           # `aviator show`    -> runbook detail + its verification runs
+  show.go           # `aviator show`    -> session detail + its verification runs
   sessions.go       # `aviator sessions`-> list/lookup sessions by branch or PR
-  results.go        # `aviator results` -> runbook step results
+  results.go        # `aviator results` -> per-criterion results
   edit.go           # `aviator edit`    -> PATCH intent / acceptance criteria
   dismiss.go        # `aviator dismiss` -> delete or waive task criteria, waive invariants
   cancel.go         # `aviator cancel`  -> POST /api/v1/verify/<n>/cancel
@@ -47,6 +46,7 @@ cmd/aviator/        # CLI entry point + commands (one file per command)
   attention.go      # `aviator attention` -> GET/POST /api/v1/inbox/attention
   attention_list.go # `aviator attention list` -> GET /api/v1/inbox
   version.go        # `aviator version`
+  upgrade.go        # `aviator upgrade` -> re-run the install script, or name the upgrade command
   helpers.go        # parseRepo(s), parseID, readSpecFile, readPayloadFile, collectCriteria, collectBody
 internal/
   config/           # viper config load + version
@@ -56,11 +56,12 @@ internal/
   specbits/         # specbit guidance files: frontmatter parsing and path matching
   auth/             # OAuth login, keychain token store, refreshing TokenSource
   skills/           # fetch + cache the Aviator plugin's skills from agent-plugins
+  update/           # new-release check and notices, install-method detection for upgrades
   utils/colors/     # terminal color helpers
+scripts/            # install.sh + install.ps1, attached to every release; sign-windows.sh, run by GoReleaser
 ```
 
-Commands are **flat**: `aviator verify` and `aviator runbook` are the actions
-themselves — there is no second verb (no `submit`/`create` subcommand). The one
+Commands are **flat**: `aviator verify` is the action itself — there is no second verb (no `submit`/`create` subcommand). The one
 resource group is `aviator invariants`, whose subcommands are the CRUD verbs
 over `/api/v1/invariants` plus read-only analytics views (`insights`, `show`,
 `reviews`, `waivers`, and `list --usage`). `aviator evidence submit` sits under
@@ -134,8 +135,15 @@ Equivalent raw commands: `go build ./...`, `go test --vet=all ./...`,
   formula to `aviator-co/homebrew-tap`.
 - `.github/workflows/nightly-release.yml` — prerelease builds tagged
   `v<version>-nightly`, publishing the `aviator-nightly` formula only.
-- Stable releases publish the deb/rpm packages to fury.io via the
-  `FURY_PUSH_TOKEN` secret; nightlies skip packaging entirely.
+- Stable releases publish the deb/rpm packages (package `aviator-cli`) to
+  fury.io via the `FURY_PUSH_TOKEN` secret, and open a winget-pkgs PR from the
+  `aviator-co/winget-pkgs` fork via `WINGET_GITHUB_TOKEN`; nightlies skip both.
+- macOS binaries are signed and notarized once the five `MACOS_*` secrets
+  (Developer ID certificate and App Store Connect API key) are set; without
+  them, as in nightlies, that step is off.
+- Windows binaries are signed with Azure Artifact Signing (jsign, from
+  `scripts/sign-windows.sh`) once the `AZURE_*` repo variables are set; like
+  notarization, it's off without them and in nightlies.
 - Both release workflows post start/success/failure to Slack through the local
   `.github/actions/notify-deploy` composite action, using the
   `SLACK_WEBHOOK_PROD_DEPLOY_UPDATES` repo variable. It mirrors mergeit's action
@@ -160,10 +168,6 @@ The CLI targets endpoints in the `mergeit` backend:
   blank flag. It isn't returned or editable, and never reaches the evaluator.
   `draft: true` (`--external-evidence`) creates the session as a draft that
   runs nothing until evidence is submitted; the response echoes `draft`.
-- `POST /api/v1/runbook` — `{repository, intent, oneshot, target_branch?,
-  spec_file?, acceptance_criteria?, ...}`. Creates a runbook from an intent
-  (`prompt` is a deprecated backend alias; the CLI sends `intent`); criteria
-  are optional.
 - `GET /api/v1/runbook/` —
   `?org=&repo=&working_branch=&pr_number=&all_users=&status=&page=&per_page=`.
   Lists sessions in a repo, newest first, for `aviator sessions`: the caller's,
@@ -260,7 +264,8 @@ The CLI targets endpoints in the `mergeit` backend:
   decision with its comments. `POST` takes `{decisions: [...]}` and applies it
   all or nothing: no `id` creates, an `id`
   changes only the keys sent, `outcome` settles (needs `resolution`),
-  `outcome: null` reopens (needs a comment), and a comment with an `id` edits
+  `outcome: null` reopens (needs a comment), as does a new comment without
+  `reopen: false`, and a comment with an `id` edits
   it. Anyone can settle, reopen, or comment; only the raiser can change type,
   title, summary, or anchor. `aviator decisions apply` sends its file as the
   body unchanged and the server's strict models validate it.
@@ -288,8 +293,12 @@ The CLI targets endpoints in the `mergeit` backend:
   the account doesn't copy GitHub comments). `POST` takes `{threads: [...]}`
   and applies each item on its own, answering `{results: [{ok, thread} |
   {ok: false, error, message}]}` in request order; it needs a user
-  credential. `gh_` items take one reply and `resolved`, at most 10 per
-  request, and post to GitHub as the caller; `unconfirmed` means it may have
+  credential. `gh_` items take one reply, its author and `resolved`, and a
+  `line` anchor opens a thread on a PR's diff, with one comment and its
+  author; at most 10 GitHub items, replies and line comments together, per
+  request, and they post to GitHub as the caller. A batch's line comments on
+  the same PR with the same `commit_sha` and `base_sha` post as one GitHub
+  review and apply or fail together. `unconfirmed` means it may have
   posted and must not be retried. `aviator comments apply` sends its file
   unchanged, waits up to 5 minutes for the answer since the server runs the
   whole batch first (a gateway can cut it off sooner: 30s on Aviator cloud),
@@ -443,7 +452,9 @@ in `internal/auth/session.go`, it holds no client secret, and it registers
 nothing at runtime. The callback listens on an ephemeral loopback port and the
 redirect URI is built from it, which the server matches per RFC 8252 — it must
 be `http://`, the literal `127.0.0.1`, path exactly `/callback`, and carry no
-query or fragment.
+query or fragment. The server adds `onboarding=1` to the callback when the account
+has no repositories, and the callback page then sends the browser on to
+`/onboarding/verify` on the authorize endpoint's origin.
 
 Sessions live in the OS keychain, keyed per API host, and are never written to
 disk. The access token is refreshed once it expires. Refresh tokens rotate and
