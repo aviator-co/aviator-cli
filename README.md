@@ -233,7 +233,11 @@ aviator decisions draft add "Rate limit per account, not per repo" --type choice
 aviator decisions draft settle 1 --outcome decided --resolution "Matches GitHub's limits" --by person
 aviator decisions draft list
 aviator decisions draft submit r/123 1        # post draft 1, safe to repeat
+aviator decisions draft stats                 # when they were recorded, and how many were posted
 ```
+
+With the hooks installed, your agent is told to record decisions as it works,
+reminded after a commit, and has a list to check (`draft check`) before a PR.
 
 `apply` creates, changes, settles, reopens, and comments on decisions in one
 request, so either all of it is recorded or none of it is.

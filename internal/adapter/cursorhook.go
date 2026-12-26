@@ -113,7 +113,7 @@ func (cursorAgent) EmitPostToolUse(stdin io.Reader, stdout io.Writer) error {
 	}
 	switch {
 	case isCommitOrPushCommand(in.ToolInput.Command):
-		return emitCursorContext(stdout, commitOrPushText)
+		return emitCursorContext(stdout, commitOrPushText+recordAfterCommitText)
 	case isReviewCommand(in.ToolInput.Command):
 		return emitCursorContext(stdout, reviewText)
 	}

@@ -35,6 +35,7 @@ cmd/aviator/        # CLI entry point + commands (one file per command)
   invariants_insights_format.go # text rendering + `--json` structs for the analytics commands
   decisions.go      # `aviator decisions <list|show|apply>`
   decisions_draft.go  # `aviator decisions draft` -> local decisions per branch, stored by internal/drafts
+  decisions_draft_stats.go  # `draft check` before a PR, `draft stats` counts
   decisions_search.go  # `aviator decisions search` -> account-wide search, text + `--json`
   decisions_format.go  # text rendering for the decisions commands
   comments.go       # `aviator comments <list|show>` + commentsError
