@@ -60,6 +60,11 @@ func defaultHarness() string {
 	return ""
 }
 
+// agentSession is the id Claude Code gives both its hooks and its commands.
+func agentSession() string {
+	return os.Getenv("CLAUDE_CODE_SESSION_ID")
+}
+
 func (f *authorFlags) author() (api.DecisionAuthor, error) {
 	role, ok := authorRoles[f.by]
 	if !ok {
@@ -86,6 +91,7 @@ func newDecisionsDraftCmd() *cobra.Command {
 	cmd.AddCommand(
 		newDraftAddCmd(target), newDraftListCmd(target), newDraftEditCmd(target), newDraftCommentCmd(target),
 		newDraftSettleCmd(target), newDraftRemoveCmd(target), newDraftMoveCmd(target), newDraftSubmitCmd(target),
+		newDraftCheckCmd(target), newDraftStatsCmd(),
 	)
 	return cmd
 }
@@ -111,6 +117,7 @@ func newDraftAddCmd(target *draftTarget) *cobra.Command {
 			d := drafts.Draft{
 				Type: f.kind, Title: strings.TrimSpace(args[0]), Summary: f.summary,
 				Outcome: f.outcome, Resolution: f.resolution, Author: author, CreatedAt: time.Now().UTC(),
+				Moment: drafts.CurrentMoment(agentSession()),
 			}
 			if err := checkDraft(&d); err != nil {
 				return err

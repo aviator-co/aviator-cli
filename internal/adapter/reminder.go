@@ -76,6 +76,27 @@ const reviewText = "Aviator: if you're reviewing someone else's PR, read its Ver
 	"/aviator:verify-review before judging the code. If that skill isn't installed, run " +
 	"`aviator skill verify-review` and follow it."
 
+// recordText has the agent keep decisions as they're made, while the reasons
+// are still in front of it.
+const recordText = "Decisions: whichever repository you're in, record each decision about the work " +
+	"when it's made, not at the end. A decision is something a reviewer could ask \"why?\" about: a " +
+	"choice between approaches, a default you picked for the user, an accepted risk, a bug found and " +
+	"fixed, work left for later, or a question the user answered. Skip routine steps and what the diff " +
+	"already says. Record it with `aviator decisions draft add \"<title>\" --type " +
+	"choice|possible_bug|risk|question --by person|agent --model <your model id> --summary \"...\" " +
+	"--outcome decided|intended|accepted_risk|fixed|follow_up|withdrawn --resolution \"<why>\"`, " +
+	"leaving out the outcome and resolution while it's still open. --by is whoever made the call, so " +
+	"the user's answers are `--by person`. Run it in the worktree and on the branch the work is for. " +
+	"If that branch doesn't exist yet, move the drafts to it later with `aviator decisions draft move`. " +
+	"`aviator decisions draft list` shows what's recorded: settle or edit those rather than repeating " +
+	"them. Before opening a PR, run `aviator decisions draft check` and follow it. Drafts stay on this " +
+	"machine. Post them only when the user says which, with `aviator decisions draft submit`."
+
+// recordAfterCommitText is separate from the Verify question above it, which
+// tells the agent to ignore that reminder in a repository without Verify.
+const recordAfterCommitText = " Separately, in any repository: if this work rests on a decision " +
+	"that isn't recorded yet, record it now with `aviator decisions draft add`."
+
 // signInText is appended when the machine has no Aviator credentials, since an
 // agent that reaches /verify-submit without them only finds out when the
 // submission fails.
@@ -150,7 +171,7 @@ func emitSessionStart(stdout io.Writer, howToInstall string, repoHooked, signedI
 
 // sessionContext is everything a session-start hook tells the agent.
 func sessionContext(howToInstall string, repoHooked, signedIn bool, updateNotice string) string {
-	text := sessionText(howToInstall, repoHooked)
+	text := sessionText(howToInstall, repoHooked) + " " + recordText
 	if !signedIn {
 		text += " " + signInText
 	}
@@ -160,7 +181,20 @@ func sessionContext(howToInstall string, repoHooked, signedIn bool, updateNotice
 	return text
 }
 
+// CommitReminderSession returns the agent session a post-tool-use payload came
+// from when the hook answers it with the commit reminder, and "" otherwise.
+func CommitReminderSession(payload []byte) string {
+	var in hookInput
+	if json.Unmarshal(payload, &in) != nil ||
+		(in.ToolName != shellToolName && in.ToolName != cursorShellTool) ||
+		!isCommitOrPushCommand(in.ToolInput.Command) {
+		return ""
+	}
+	return in.SessionID
+}
+
 type hookInput struct {
+	SessionID string `json:"session_id"`
 	ToolName  string `json:"tool_name"`
 	ToolInput struct {
 		Command string `json:"command"`
@@ -205,7 +239,7 @@ func emitPostToolUse(stdin io.Reader, stdout io.Writer) error {
 	}
 	switch {
 	case isCommitOrPushCommand(in.ToolInput.Command):
-		return emitContext(stdout, "PostToolUse", commitOrPushText)
+		return emitContext(stdout, "PostToolUse", commitOrPushText+recordAfterCommitText)
 	case isReviewCommand(in.ToolInput.Command):
 		return emitContext(stdout, "PostToolUse", reviewText)
 	}

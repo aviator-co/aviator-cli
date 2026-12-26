@@ -160,7 +160,7 @@ func TestCursorEmitsOnItsShellTool(t *testing.T) {
 	if got := pre(`{"tool_name":"MCP:create_pull_request","tool_input":{}}`); got != reminderText {
 		t.Errorf("GitHub MCP PR tool: got %q, want the reminder", got)
 	}
-	if got := post(`{"tool_name":"Shell","tool_input":{"command":"git commit -m x"}}`); got != commitOrPushText {
+	if got := post(`{"tool_name":"Shell","tool_input":{"command":"git commit -m x"}}`); got != commitOrPushText+recordAfterCommitText {
 		t.Errorf("commit: got %q, want the criteria question", got)
 	}
 }

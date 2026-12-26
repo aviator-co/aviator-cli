@@ -9,6 +9,7 @@ import (
 	"emperror.dev/errors"
 	"github.com/aviator-co/aviator-cli/internal/adapter"
 	"github.com/aviator-co/aviator-cli/internal/api"
+	"github.com/aviator-co/aviator-cli/internal/drafts"
 	"github.com/aviator-co/aviator-cli/internal/git"
 	"github.com/aviator-co/aviator-cli/internal/update"
 	"github.com/aviator-co/aviator-cli/internal/utils/colors"
@@ -108,6 +109,9 @@ func remindOnce(cmd *cobra.Command, a adapter.Adapter, emit func(io.Reader, io.W
 	}
 	if out.Len() == 0 || !adapter.FirstToSpeak(a.ID(), cmd.Name(), payload) {
 		return nil
+	}
+	if session := adapter.CommitReminderSession(payload); session != "" {
+		_ = drafts.Prompted(session, drafts.AfterCommit)
 	}
 	_, err = out.WriteTo(cmd.OutOrStdout())
 	return err

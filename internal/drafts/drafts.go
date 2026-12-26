@@ -49,6 +49,7 @@ type Draft struct {
 	Author     api.DecisionAuthor  `json:"author"`
 	Comments   []Comment           `json:"comments,omitempty"`
 	CreatedAt  time.Time           `json:"created_at"`
+	Moment     Moment              `json:"moment,omitempty"`
 	RemovedAt  *time.Time          `json:"removed_at,omitempty"`
 	Posted     *Posted             `json:"posted,omitempty"`
 	// Changed names the fields edited since the draft was posted.

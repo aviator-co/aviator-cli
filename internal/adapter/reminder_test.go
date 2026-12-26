@@ -228,7 +228,7 @@ func TestPushGetsTheCriteriaQuestion(t *testing.T) {
 	if event != "PostToolUse" {
 		t.Errorf("hookEventName = %q, want PostToolUse", event)
 	}
-	if text != commitOrPushText {
+	if text != commitOrPushText+recordAfterCommitText {
 		t.Errorf("additionalContext = %q, want the criteria question", text)
 	}
 }
