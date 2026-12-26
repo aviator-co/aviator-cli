@@ -7,6 +7,7 @@ import (
 	"context"
 	"maps"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -16,7 +17,12 @@ import (
 // RepoRoot returns the absolute path to the working tree root
 // (git rev-parse --show-toplevel). It errors when not inside a work tree.
 func RepoRoot(ctx context.Context) (string, error) {
-	out, err := run(ctx, ".", "rev-parse", "--show-toplevel")
+	return WorktreeRoot(ctx, ".")
+}
+
+// WorktreeRoot is RepoRoot for the working tree at dir.
+func WorktreeRoot(ctx context.Context, dir string) (string, error) {
+	out, err := run(ctx, dir, "rev-parse", "--show-toplevel")
 	if err != nil {
 		return "", errors.Wrap(err, "not inside a git repository")
 	}
@@ -25,6 +31,32 @@ func RepoRoot(ctx context.Context) (string, error) {
 		return "", errors.New("could not determine repository root")
 	}
 	return root, nil
+}
+
+// CommonDir returns the absolute path of the git directory every worktree of
+// the repository at dir shares.
+func CommonDir(ctx context.Context, dir string) (string, error) {
+	out, err := run(ctx, dir, "rev-parse", "--path-format=absolute", "--git-common-dir")
+	if err != nil {
+		return "", errors.Wrap(err, "not inside a git repository")
+	}
+	return filepath.EvalSymlinks(strings.TrimSpace(string(out)))
+}
+
+// CurrentBranch returns the branch checked out at dir, or "" when HEAD is
+// detached.
+func CurrentBranch(ctx context.Context, dir string) string {
+	out, err := run(ctx, dir, "symbolic-ref", "--quiet", "--short", "HEAD")
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(out))
+}
+
+// HeadCommit returns the full SHA of HEAD at dir.
+func HeadCommit(ctx context.Context, dir string) (string, error) {
+	out, err := run(ctx, dir, "rev-parse", "HEAD")
+	return strings.TrimSpace(string(out)), err
 }
 
 func run(ctx context.Context, dir string, args ...string) ([]byte, error) {

@@ -34,6 +34,7 @@ cmd/aviator/        # CLI entry point + commands (one file per command)
   invariants_insights.go        # `aviator invariants <insights|show|reviews|waivers>` and insights' `--since` parsing
   invariants_insights_format.go # text rendering + `--json` structs for the analytics commands
   decisions.go      # `aviator decisions <list|show|apply>`
+  decisions_draft.go  # `aviator decisions draft` -> local decisions per branch, stored by internal/drafts
   decisions_search.go  # `aviator decisions search` -> account-wide search, text + `--json`
   decisions_format.go  # text rendering for the decisions commands
   comments.go       # `aviator comments <list|show>` + commentsError
@@ -52,6 +53,7 @@ internal/
   config/           # viper config load + version
   api/              # thin REST client (client.go) + per-resource methods
     credentials.go  # token source resolution (static token vs OAuth session)
+  drafts/           # decisions kept locally per repo + branch, and posting them without duplicates
   git/              # git plumbing (repo root, changed files, ls-files)
   specbits/         # specbit guidance files: frontmatter parsing and path matching
   auth/             # OAuth login, keychain token store, refreshing TokenSource
