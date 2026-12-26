@@ -225,6 +225,16 @@ without one it lists them most recently changed first. Filters (`--repo`,
 `--owner-team`, `--since`, `--before`, `--path`) narrow either, and only
 decisions within your plan's decision history are searched.
 
+`draft` keeps decisions on your machine while you work, one list per branch,
+until you post the ones you pick:
+
+```bash
+aviator decisions draft add "Rate limit per account, not per repo" --type choice --by person
+aviator decisions draft settle 1 --outcome decided --resolution "Matches GitHub's limits" --by person
+aviator decisions draft list
+aviator decisions draft submit r/123 1        # post draft 1, safe to repeat
+```
+
 `apply` creates, changes, settles, reopens, and comments on decisions in one
 request, so either all of it is recorded or none of it is.
 `aviator decisions apply --help` has the batch format. It needs a user access
